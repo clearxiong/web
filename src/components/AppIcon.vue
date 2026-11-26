@@ -42,15 +42,11 @@ const icons = {
   alert:
     '<path d="M12 3.5 2.8 20h18.4L12 3.5z"/><line x1="12" y1="9" x2="12" y2="14"/><circle cx="12" cy="17" r="1" fill="currentColor" stroke="none"/>',
   info: '<circle cx="12" cy="12" r="8.8"/><line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.7" r="1" fill="currentColor" stroke="none"/>',
-  temperature:
-    '<path d="M14 14.3V5.2a2 2 0 1 0-4 0v9.1a4.2 4.2 0 1 0 4 0z"/><line x1="12" y1="8.5" x2="12" y2="14"/>',
-  wifi: '<path d="M3.5 9.2a13 13 0 0 1 17 0"/><path d="M6.5 12.5a8.5 8.5 0 0 1 11 0"/><path d="M9.4 15.8a4.2 4.2 0 0 1 5.2 0"/><circle cx="12" cy="19" r="1.2" fill="currentColor" stroke="none"/>',
   database:
     '<ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6.2c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V5.5"/><path d="M4.5 11.7v6.2c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6.2"/>',
   shield: '<path d="M12 3 5 5.8v6.1c0 4.3 2.9 7.4 7 9.1 4.1-1.7 7-4.8 7-9.1V5.8L12 3z"/><polyline points="9 11.8 11.2 14 15.2 9.6"/>',
   gauge:
     '<path d="M4 18a9 9 0 1 1 16 0"/><line x1="12" y1="17" x2="16.2" y2="10.2"/><circle cx="12" cy="17.5" r="1.4" fill="currentColor" stroke="none"/>',
-  history: '<path d="M3.8 12a8.2 8.2 0 1 0 2.5-5.9"/><polyline points="3.5 3.5 3.5 8.5 8.5 8.5"/><polyline points="12 8 12 12.2 15 14"/>',
   chevron: '<polyline points="9 5.5 15.5 12 9 18.5"/>',
   filter: '<path d="M3.5 5h17l-6.6 7.6V20l-3.8-2v-5.4L3.5 5z"/>',
   power: '<path d="M12 3v8.5"/><path d="M7 6.2a7.5 7.5 0 1 0 10 0"/>',

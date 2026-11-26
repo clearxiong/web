@@ -85,12 +85,6 @@
   color: var(--ink);
 }
 
-.procet .page-sub {
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--ink-3);
-}
-
 /* ---------- 卡片（el-card） ---------- */
 .procet .card {
   background: var(--surface);
@@ -111,34 +105,8 @@
   color: var(--ink);
 }
 
-.procet .card-title::before {
-  display: none;
-}
-
-.procet .card-sub {
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--ink-3);
-}
-
 .procet .card-body {
   padding: 20px;
-}
-
-/* ---------- 区块标题 ---------- */
-.procet .section-head {
-  margin: 20px 0 12px;
-}
-
-.procet .section-title {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0;
-  color: var(--ink);
-}
-
-.procet .section-title::before {
-  display: none;
 }
 
 /* ---------- KPI ---------- */
@@ -254,8 +222,7 @@
 }
 
 /* ---------- 表单 ---------- */
-.procet .field > label,
-.procet .field-label {
+.procet .field > label {
   font-size: 13px;
   font-weight: 500;
   color: var(--ink-2);
@@ -263,8 +230,7 @@
 }
 
 .procet .input,
-.procet .select,
-.procet .textarea {
+.procet .select {
   height: 38px;
   padding: 0 12px;
   border: 1px solid var(--line-strong);
@@ -274,20 +240,13 @@
   font-size: 13px;
 }
 
-.procet .textarea {
-  height: auto;
-  padding: 8px 12px;
-}
-
 .procet .input:hover,
-.procet .select:hover,
-.procet .textarea:hover {
+.procet .select:hover {
   border-color: #c0c4cc;
 }
 
 .procet .input:focus,
-.procet .select:focus,
-.procet .textarea:focus {
+.procet .select:focus {
   border-color: var(--brand);
   box-shadow: none;
 }
@@ -392,10 +351,6 @@
 }
 
 /* ---------- 筛选条 / 工具条 ---------- */
-.procet .toolbar {
-  gap: 12px;
-}
-
 .procet .chip {
   height: 32px;
   padding: 0 14px;

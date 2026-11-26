@@ -8,6 +8,13 @@ export default defineConfig({
     port: 5173
   },
   build: {
-    target: 'es2019'
+    target: 'es2020',
+    modulePreload: { polyfill: false },
+    minify: 'terser',
+    terserOptions: {
+      ecma: 2020,
+      compress: { passes: 2, drop_debugger: true },
+      format: { comments: false }
+    }
   }
 })
