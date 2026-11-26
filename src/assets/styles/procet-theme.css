@@ -105,6 +105,10 @@
   color: var(--ink);
 }
 
+.procet .card-title::before {
+  display: none;
+}
+
 .procet .card-body {
   padding: 20px;
 }

@@ -61,7 +61,7 @@ npm run preview
 
 - `src/router/index.js`：hash 模式；登录守卫校验 `auth` 登录态；`afterEach` 设置 `document.title`
 - `src/layouts/AppShell.vue`：白色顶栏 + 深色两级菜单侧栏 + 300s 自动登出，自带移动端抽屉
-- 导航为「一级分组 → 二级页面」：一级菜单在 `AppShell.vue` 的 `navGroups` 中声明，新增页面时同时补 `meta.title` 与 `navGroups` 条目
+- 导航为「一级直达页（首页）+ 一级分组 → 二级页面」：首页在 `AppShell.vue` 中单独渲染，分组菜单在 `navGroups` 中声明；新增页面时同时补 `meta.title` 与 `navGroups` 条目
 
 ### 样式与组件
 

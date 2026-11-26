@@ -18,34 +18,35 @@ const toast = useToast()
 const navGroups = [
   {
     title: '设备状态',
-    icon: 'dashboard',
+    icon: 'channels',
     items: [
-      { name: 'overview', to: '/', label: '设备总览', icon: 'dashboard' },
-      { name: 'channels', to: '/channels', label: '通道状态', icon: 'channels' }
+      { name: 'channels', to: '/channels', label: '通道状态' }
     ]
   },
   {
     title: '数据记录',
     icon: 'database',
     items: [
-      { name: 'events', to: '/events', label: '事件记录', icon: 'events' },
-      { name: 'stats', to: '/stats', label: '统计分析', icon: 'stats' }
+      { name: 'events', to: '/events', label: '事件记录' },
+      { name: 'stats', to: '/stats', label: '统计分析' }
     ]
   },
   {
-    title: '设备配置',
+    title: '系统管理',
     icon: 'settings',
     items: [
-      { name: 'surge-settings', to: '/surge-settings', label: '浪涌设置', icon: 'shield' },
-      { name: 'system', to: '/system', label: '系统设置', icon: 'system' }
+      { name: 'system-overview', to: '/system/overview', label: '系统总览' },
+      { name: 'system', to: '/system', label: '系统设置' },
+      { name: 'system-network', to: '/system/network', label: '网络管理' },
+      { name: 'diagnostics', to: '/diagnostics', label: '系统通知' },
+      { name: 'surge-settings', to: '/surge-settings', label: '浪涌设置' }
     ]
   },
   {
     title: '运维管理',
     icon: 'maintenance',
     items: [
-      { name: 'diagnostics', to: '/diagnostics', label: '通信诊断', icon: 'diagnostics' },
-      { name: 'maintenance', to: '/maintenance', label: '维护', icon: 'maintenance' }
+      { name: 'maintenance', to: '/maintenance', label: '维护' }
     ]
   }
 ]
@@ -225,6 +226,11 @@ onBeforeUnmount(() => {
 
     <aside class="sidebar">
       <nav class="nav">
+        <RouterLink to="/" class="nav-home" :class="{ active: route.name === 'overview' }">
+          <AppIcon name="home" :size="17" class="nav-parent-icon" />
+          <span class="nav-parent-label">首页</span>
+        </RouterLink>
+
         <div v-for="group in navGroups" :key="group.title" class="nav-group">
           <button
             class="nav-parent"
@@ -249,7 +255,6 @@ onBeforeUnmount(() => {
                 class="nav-item"
                 :class="{ active: isActive(item) }"
               >
-                <AppIcon :name="item.icon" :size="15" class="nav-item-icon" />
                 <span>{{ item.label }}</span>
               </RouterLink>
             </div>
@@ -487,6 +492,27 @@ onBeforeUnmount(() => {
   margin-top: 2px;
 }
 
+.nav-home {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 50px;
+  padding: 0 20px;
+  color: var(--sidebar-ink);
+  font-size: 14px;
+  transition: background 0.15s, color 0.15s;
+}
+.nav-home:hover {
+  background: #263445;
+  color: #fff;
+}
+.nav-home.active {
+  color: var(--brand);
+}
+.nav-home.active .nav-parent-icon {
+  color: var(--brand);
+}
+
 .nav-parent {
   display: flex;
   align-items: center;
@@ -561,11 +587,6 @@ onBeforeUnmount(() => {
 .nav-item.active {
   background: var(--sidebar-3);
   color: var(--brand);
-}
-
-.nav-item-icon {
-  flex: none;
-  opacity: 0.85;
 }
 
 .submenu-enter-active,

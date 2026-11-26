@@ -9,6 +9,8 @@ import EventsView from '../views/EventsView.vue'
 import StatsView from '../views/StatsView.vue'
 import SurgeSettingsView from '../views/SurgeSettingsView.vue'
 import SystemView from '../views/SystemView.vue'
+import SystemOverviewView from '../views/SystemOverviewView.vue'
+import NetworkView from '../views/NetworkView.vue'
 import DiagnosticsView from '../views/DiagnosticsView.vue'
 import MaintenanceView from '../views/MaintenanceView.vue'
 
@@ -23,7 +25,7 @@ const routes = [
     path: '/',
     component: AppShell,
     children: [
-      { path: '', name: 'overview', component: OverviewView, meta: { title: '设备总览' } },
+      { path: '', name: 'overview', component: OverviewView, meta: { title: '首页' } },
       { path: 'channels', name: 'channels', component: ChannelsView, meta: { title: '通道状态' } },
       { path: 'events', name: 'events', component: EventsView, meta: { title: '事件记录' } },
       { path: 'stats', name: 'stats', component: StatsView, meta: { title: '统计分析' } },
@@ -35,10 +37,22 @@ const routes = [
       },
       { path: 'system', name: 'system', component: SystemView, meta: { title: '系统设置' } },
       {
+        path: 'system/overview',
+        name: 'system-overview',
+        component: SystemOverviewView,
+        meta: { title: '系统总览' }
+      },
+      {
+        path: 'system/network',
+        name: 'system-network',
+        component: NetworkView,
+        meta: { title: '网络管理' }
+      },
+      {
         path: 'diagnostics',
         name: 'diagnostics',
         component: DiagnosticsView,
-        meta: { title: '通信诊断' }
+        meta: { title: '系统通知' }
       },
       {
         path: 'maintenance',

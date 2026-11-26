@@ -5,26 +5,32 @@ import AppIcon from '../components/AppIcon.vue'
 import StatCard from '../components/StatCard.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import EmptyState from '../components/EmptyState.vue'
+import LineChart from '../components/charts/LineChart.vue'
+import DonutChart from '../components/charts/DonutChart.vue'
 import { useDeviceStore } from '../stores/device'
-import { useToast } from '../stores/toast'
 import api from '../mock/api'
-import { formatClock, formatTemp, timeAgo } from '../utils/format'
+import { timeAgo } from '../utils/format'
 
 const router = useRouter()
-const toast = useToast()
 const { state, refresh } = useDeviceStore()
 
 const recentEvents = ref([])
-const refreshing = ref(false)
+const stats = ref(null)
+const sysLogs = ref([])
+const logLevel = ref('')
+const logLoading = ref(false)
+
+const logTabs = [
+  { value: '', label: '全部' },
+  { value: 'INFO', label: '通知' },
+  { value: 'WARN', label: '警告' },
+  { value: 'ERROR', label: '错误' }
+]
+const levelText = { INFO: '通知', WARN: '警告', ERROR: '错误' }
 
 const device = computed(() => state.device)
 const channels = computed(() => state.channels)
 const modules = computed(() => state.modules)
-
-const temp = computed(() => {
-  if (!device.value) return '—'
-  return formatTemp(device.value.temperature_c, device.value.temp_unit)
-})
 
 const health = computed(() => {
   const mods = modules.value
@@ -46,17 +52,52 @@ const statusCounts = computed(() => {
   return counts
 })
 
-const canRefresh = computed(() => !refreshing.value && !state.loading)
+const channelStatus = [
+  { key: 'NORMAL', label: '正常 / 未触发 / 空闲', tone: 'ok' },
+  { key: 'ALARM', label: '已触发 / 待读取', tone: 'warn' },
+  { key: 'FAIL', label: '接口异常', tone: 'danger' },
+  { key: 'OFFLINE', label: '模块离线', tone: '' },
+  { key: 'UNKNOWN', label: '未知', tone: 'info' }
+]
 
-async function doRefresh() {
-  refreshing.value = true
+const typeColors = {
+  阈值触发: '#1d5fd6',
+  光敏变化: '#d97706',
+  通信异常: '#7c3aed',
+  模块离线: '#dc2626',
+  队列溢出: '#64748b'
+}
+
+const typeData = computed(() =>
+  (stats.value?.type_distribution || []).map((t) => ({
+    label: t.label,
+    value: t.count,
+    color: typeColors[t.label]
+  }))
+)
+
+const recentEventTotal = computed(() =>
+  typeData.value.reduce((sum, t) => sum + t.value, 0)
+)
+
+const dailyMax = computed(() =>
+  Math.max(1, ...(stats.value?.daily || []).map((d) => d.count))
+)
+
+async function loadSyslog() {
+  logLoading.value = true
   try {
-    await refresh()
-    recentEvents.value = (await api.getEvents({ page: 1, page_size: 5 })).items
-    toast.success('设备状态已刷新')
+    const res = await api.getSyslog({ page: 1, page_size: 4, level: logLevel.value })
+    sysLogs.value = res.items
   } finally {
-    refreshing.value = false
+    logLoading.value = false
   }
+}
+
+function setLogLevel(value) {
+  if (logLevel.value === value) return
+  logLevel.value = value
+  loadSyslog()
 }
 
 function commAgo(m) {
@@ -79,23 +120,18 @@ watch(
 
 onMounted(async () => {
   await refresh()
-  recentEvents.value = (await api.getEvents({ page: 1, page_size: 5 })).items
+  const [events, statistics] = await Promise.all([
+    api.getEvents({ page: 1, page_size: 5 }),
+    api.getStatistics()
+  ])
+  recentEvents.value = events.items
+  stats.value = statistics
+  loadSyslog()
 })
 </script>
 
 <template>
   <div class="page">
-    <div class="page-head">
-      <h1 class="page-title">设备总览</h1>
-      <div class="row">
-        <span class="updated">更新于 {{ state.refreshedAt ? formatClock(state.refreshedAt) : '—' }}</span>
-        <button class="btn" :disabled="!canRefresh" @click="doRefresh">
-          <AppIcon name="refresh" :size="15" :class="{ spin: refreshing }" />
-          {{ refreshing ? '刷新中…' : '刷新' }}
-        </button>
-      </div>
-    </div>
-
     <div v-if="state.loading && !device" class="card">
       <div class="empty">正在读取设备状态…</div>
     </div>
@@ -132,89 +168,95 @@ onMounted(async () => {
         />
       </div>
 
-      <div class="grid cols-2 top-cards">
+      <section class="card modules-card">
+        <div class="card-head">
+          <h3 class="card-title">采集模块状态</h3>
+          <span class="muted" style="font-size: 12px">0x20 – 0x23</span>
+        </div>
+        <div class="card-body module-grid">
+          <div v-for="m in modules" :key="m.module_id" class="module-card">
+            <div class="module-head">
+              <span class="mod-id">M{{ m.module_id }}</span>
+              <b>模块 {{ m.module_id }}</b>
+              <span class="mod-state" :class="{ off: !m.online }">
+                <i class="dot" :class="m.online ? 'ok' : 'danger'"></i>
+                {{ m.online ? '在线' : '离线' }}
+              </span>
+            </div>
+            <div class="module-fields">
+              <div>
+                <span>最近通信</span>
+                <b>{{ commAgo(m) }}</b>
+              </div>
+              <div>
+                <span>剩余寿命</span>
+                <b :class="{ danger: m.life_percent < m.alarm_threshold }">
+                  {{ Math.round(m.life_percent) }}%
+                </b>
+              </div>
+              <div>
+                <span>事件队列</span>
+                <b class="mono" :class="{ warn: m.queue_used > m.queue_capacity * 0.7 }">
+                  {{ m.queue_used }}/{{ m.queue_capacity }}
+                </b>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div v-if="stats" class="grid cols-2 chart-row">
         <section class="card">
           <div class="card-head">
-            <h3 class="card-title">设备信息</h3>
-            <StatusBadge tone="ok" label="运行正常" live />
+            <h3 class="card-title">每日事件趋势</h3>
+            <span class="peak">峰值 {{ dailyMax }} 次</span>
           </div>
           <div class="card-body">
-            <dl class="info-list">
-              <div><dt>设备名称</dt><dd>{{ device?.name || '—' }}</dd></div>
-              <div><dt>MAC 地址</dt><dd class="mono">{{ device?.mac || '—' }}</dd></div>
-              <div class="wide"><dt>系统描述</dt><dd class="muted">{{ device?.description || '—' }}</dd></div>
-              <div><dt>ESP32 固件</dt><dd class="mono">{{ device?.firmware }} · {{ device?.firmware_build }}</dd></div>
-              <div><dt>运行时间</dt><dd>{{ device?.uptime_text || '—' }}</dd></div>
-              <div><dt>系统时间</dt><dd class="mono">{{ device?.system_time || '—' }}</dd></div>
-              <div><dt>环境温度</dt><dd>{{ temp }}</dd></div>
-              <div>
-                <dt>数据上报</dt>
-                <dd>
-                  <span class="row" style="gap: 6px">
-                    <i class="dot" :class="device?.upload_state === 'connected' ? 'ok' : 'warn'"></i>
-                    {{ device?.upload_protocol }} ·
-                    {{ device?.upload_state === 'connected' ? '已连接' : device?.upload_state === 'disabled' ? '已关闭' : '异常' }}
-                  </span>
-                </dd>
-              </div>
-              <div><dt>最近事件</dt><dd>{{ device?.last_event_time || '—' }}</dd></div>
-            </dl>
+            <LineChart
+              :data="stats.daily"
+              :height="238"
+              color="#1d5fd6"
+              unit="次"
+              caption="近 30 天 · 阈值触发（次）"
+            />
           </div>
         </section>
 
         <section class="card">
           <div class="card-head">
-            <h3 class="card-title">采集模块状态</h3>
-            <span class="muted" style="font-size: 12px">0x20 – 0x23</span>
+            <h3 class="card-title">事件类型分布</h3>
           </div>
-          <div class="card-body module-grid">
-            <div v-for="m in modules" :key="m.module_id" class="module-card">
-              <div class="module-head">
-                <span class="mod-id">M{{ m.module_id }}</span>
-                <b>模块 {{ m.module_id }}</b>
-                <span class="mod-state" :class="{ off: !m.online }">
-                  <i class="dot" :class="m.online ? 'ok' : 'danger'"></i>
-                  {{ m.online ? '在线' : '离线' }}
-                </span>
-              </div>
-              <div class="module-fields">
-                <div>
-                  <span>最近通信</span>
-                  <b>{{ commAgo(m) }}</b>
-                </div>
-                <div>
-                  <span>剩余寿命</span>
-                  <b :class="{ danger: m.life_percent < m.alarm_threshold }">
-                    {{ Math.round(m.life_percent) }}%
-                  </b>
-                </div>
-                <div>
-                  <span>事件队列</span>
-                  <b class="mono" :class="{ warn: m.queue_used > m.queue_capacity * 0.7 }">
-                    {{ m.queue_used }}/{{ m.queue_capacity }}
-                  </b>
-                </div>
-              </div>
-            </div>
+          <div class="card-body donut-body">
+            <DonutChart
+              :data="typeData"
+              :size="182"
+              center-label="近 30 天事件"
+              :center-value="recentEventTotal"
+              unit="次"
+            />
           </div>
         </section>
       </div>
 
-      <section class="card channel-summary">
-        <h3 class="card-title">16 个接口通道</h3>
-        <div class="cs-items">
-          <span class="cs-item"><i class="dot ok"></i>正常 / 未触发 / 空闲 <b>{{ statusCounts.NORMAL }}</b></span>
-          <span class="cs-item"><i class="dot warn"></i>已触发 / 待读取 <b>{{ statusCounts.ALARM }}</b></span>
-          <span class="cs-item"><i class="dot danger"></i>接口异常 <b>{{ statusCounts.FAIL }}</b></span>
-          <span class="cs-item"><i class="dot"></i>模块离线 <b>{{ statusCounts.OFFLINE }}</b></span>
-          <span class="cs-item"><i class="dot info"></i>未知 <b>{{ statusCounts.UNKNOWN }}</b></span>
-        </div>
-        <button class="btn sm ghost cs-link" @click="router.push({ name: 'channels' })">
-          查看全部通道<AppIcon name="chevron" :size="13" />
-        </button>
-      </section>
+      <div class="bottom-cards">
+        <section class="card">
+          <div class="card-head">
+            <h3 class="card-title">接口通道</h3>
+            <button class="btn sm ghost" @click="router.push({ name: 'channels' })">
+              全部通道<AppIcon name="chevron" :size="13" />
+            </button>
+          </div>
+          <div class="card-body">
+            <ul class="cs-list">
+              <li v-for="item in channelStatus" :key="item.key">
+                <i class="dot" :class="item.tone"></i>
+                <span class="cs-label">{{ item.label }}</span>
+                <b class="cs-count">{{ statusCounts[item.key] }}</b>
+              </li>
+            </ul>
+          </div>
+        </section>
 
-      <div class="grid cols-2 bottom-cards">
         <section class="card">
           <div class="card-head">
             <h3 class="card-title">最近事件</h3>
@@ -233,10 +275,42 @@ onMounted(async () => {
           </div>
         </section>
 
+        <section class="card notice-card">
+          <div class="card-head">
+            <h3 class="card-title">系统通知</h3>
+            <button class="btn sm ghost" @click="router.push({ name: 'diagnostics' })">
+              全部通知<AppIcon name="chevron" :size="13" />
+            </button>
+          </div>
+          <div class="card-body flush">
+            <div class="log-tabs">
+              <button
+                v-for="tab in logTabs"
+                :key="tab.value"
+                class="log-tab"
+                :class="{ active: logLevel === tab.value }"
+                @click="setLogLevel(tab.value)"
+              >
+                {{ tab.label }}
+              </button>
+            </div>
+            <ul v-if="sysLogs.length" class="log-list">
+              <li v-for="log in sysLogs" :key="log.log_id">
+                <span class="log-level" :class="log.level.toLowerCase()">{{ levelText[log.level] || log.level }}</span>
+                <span class="log-msg">{{ log.message }}</span>
+                <span class="log-time mono">{{ log.time.slice(5) }}</span>
+              </li>
+            </ul>
+            <div v-else class="empty">{{ logLoading ? '正在读取系统通知…' : '暂无系统通知' }}</div>
+          </div>
+        </section>
+
         <section class="card">
           <div class="card-head">
             <h3 class="card-title">健康风险摘要</h3>
-            <AppIcon name="gauge" :size="18" style="color: var(--ink-3)" />
+            <button class="btn sm ghost" @click="router.push({ name: 'channels' })">
+              查看通道详情<AppIcon name="chevron" :size="13" />
+            </button>
           </div>
           <div class="card-body">
             <div class="health-bar">
@@ -276,9 +350,6 @@ onMounted(async () => {
                 全部通道状态正常，模块寿命余量充足。
               </li>
             </ul>
-            <button class="btn sm ghost view-all" @click="router.push({ name: 'channels' })">
-              查看通道详情<AppIcon name="chevron" :size="13" />
-            </button>
           </div>
         </section>
       </div>
@@ -287,69 +358,35 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.updated {
-  font-size: 12px;
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-.spin {
-  animation: spin 0.9s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.top-cards {
+.modules-card {
   margin-top: 16px;
 }
+.chart-row {
+  margin-top: 16px;
+}
+.chart-row > .card {
+  min-width: 0;
+}
+.peak {
+  font-size: 11px;
+  color: var(--ink-3);
+  background: var(--surface-3);
+  border-radius: 4px;
+  padding: 4px 10px;
+}
+.donut-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 274px;
+}
 .bottom-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
   margin-top: 20px;
 }
 
-/* Device info list */
-.info-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 28px;
-  margin: 0;
-}
-.info-list > div {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-}
-.info-list > div.wide {
-  grid-column: span 2;
-}
-.info-list dt {
-  font-size: 12px;
-  color: var(--ink-3);
-}
-.info-list dd {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-.info-list dd.muted {
-  font-weight: 400;
-  color: var(--ink-2);
-}
-
-.top-cards .card {
-  display: flex;
-  flex-direction: column;
-}
-.top-cards .card-body {
-  flex: 1;
-}
 /* Module grid */
 .module-grid {
   display: grid;
@@ -461,6 +498,111 @@ onMounted(async () => {
   white-space: nowrap;
 }
 
+/* System notifications */
+.notice-card .card-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.log-tabs {
+  display: flex;
+  gap: 2px;
+  margin: 14px 20px 4px;
+  padding: 3px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.log-tab {
+  flex: 1;
+  height: 28px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.log-tab:hover {
+  color: var(--brand);
+}
+.log-tab.active {
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 600;
+}
+.log-list {
+  overflow-y: auto;
+  max-height: 236px;
+}
+.log-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 47px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+}
+.log-list li:last-child {
+  border-bottom: none;
+}
+.log-level {
+  flex: none;
+  width: 34px;
+  font-weight: 600;
+}
+.log-level.info {
+  color: var(--ok);
+}
+.log-level.warn {
+  color: var(--warn);
+}
+.log-level.error {
+  color: var(--danger);
+}
+.log-msg {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+.log-time {
+  flex: none;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+/* Channel summary */
+.cs-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 47px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+}
+.cs-list li:last-child {
+  border-bottom: none;
+}
+.cs-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+.cs-count {
+  flex: none;
+  font-size: 13px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Health */
 .health-bar {
   display: flex;
@@ -533,66 +675,30 @@ onMounted(async () => {
 .risk-list .dot {
   margin-top: 6px;
 }
-.view-all {
-  margin-top: 14px;
-  padding-left: 0;
-  color: var(--brand);
-}
 
-/* Channel summary */
-.channel-summary {
-  display: flex;
-  align-items: center;
-  gap: 16px 24px;
-  margin-top: 20px;
-  padding: 16px 20px;
-  flex-wrap: wrap;
+@media (max-width: 1500px) {
+  .bottom-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
-.cs-items {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  flex-wrap: wrap;
-  min-width: 0;
+@media (max-width: 1100px) {
+  .bottom-cards {
+    grid-template-columns: 1fr;
+  }
 }
-.cs-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  color: var(--ink-2);
-  white-space: nowrap;
-}
-.cs-item b {
-  font-size: 13px;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-.cs-link {
-  margin-left: auto;
-}
-
 @media (max-width: 900px) {
   .bottom-cards {
     margin-top: 16px;
   }
 }
-@media (max-width: 1200px) {
-  .grid.cols-2.top-cards {
-    grid-template-columns: 1fr;
+@media (min-width: 1200px) {
+  .module-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 @media (max-width: 640px) {
   .module-grid {
     grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 640px) {
-  .info-list {
-    grid-template-columns: 1fr;
-  }
-  .info-list > div.wide {
-    grid-column: auto;
   }
 }
 </style>

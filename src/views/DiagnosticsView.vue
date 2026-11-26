@@ -99,14 +99,14 @@ onBeforeUnmount(() => {
 <template>
   <div class="page">
     <div class="page-head">
-      <h1 class="page-title">通信诊断</h1>
+      <h1 class="page-title">系统通知</h1>
       <button class="btn" :disabled="loading" @click="refreshAll">
         <AppIcon name="refresh" :size="15" :class="{ spin: loading }" />
         {{ loading ? '诊断中…' : '刷新诊断' }}
       </button>
     </div>
 
-    <div v-if="!diag" class="card"><div class="empty">正在执行通信诊断…</div></div>
+    <div v-if="!diag" class="card"><div class="empty">正在读取系统状态…</div></div>
 
     <template v-else>
       <div class="grid cols-4">

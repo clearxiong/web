@@ -35,12 +35,6 @@ watch(
   { deep: true }
 )
 
-function isValidIp(value) {
-  const parts = String(value).split('.')
-  if (parts.length !== 4) return false
-  return parts.every((p) => /^\d{1,3}$/.test(p) && Number(p) >= 0 && Number(p) <= 255)
-}
-
 function validate() {
   clearErrors()
   const f = form.value
@@ -53,13 +47,6 @@ function validate() {
 
   if (timeMode.value === 'NTP' && !f.time.ntp_server.trim()) {
     errors.ntp = '启用 NTP 时需填写服务器地址'
-  }
-
-  if (!f.network.dhcp) {
-    if (!isValidIp(f.network.ip)) errors.ip = '请输入合法的 IPv4 地址'
-    if (!isValidIp(f.network.mask)) errors.mask = '请输入合法的子网掩码'
-    if (!isValidIp(f.network.gateway)) errors.gateway = '请输入合法的默认网关'
-    if (f.network.dns && !isValidIp(f.network.dns)) errors.dns = '请输入合法的 DNS 地址'
   }
 
   const logout = Number(f.account.auto_logout)
@@ -193,77 +180,39 @@ onMounted(load)
 
       <section class="card">
         <div class="card-head">
-          <h3 class="card-title">网络与时间</h3>
+          <h3 class="card-title">系统时间</h3>
+          <StatusBadge tone="ok" :label="form.time.quality === 'TIME_VALID' ? '时间可信' : form.time.quality" />
         </div>
-        <div class="card-body conn-grid">
-          <div class="conn-section">
-            <div class="conn-head">
-              <h4>时间</h4>
-              <StatusBadge tone="ok" :label="form.time.quality === 'TIME_VALID' ? '时间可信' : form.time.quality" />
-            </div>
-            <div class="segmented full">
-              <button :class="{ active: timeMode === 'NTP' }" @click="form.time.mode = 'NTP'">NTP 自动同步</button>
-              <button :class="{ active: timeMode === 'Manual' }" @click="form.time.mode = 'Manual'">手动设置</button>
-            </div>
-
-            <div class="form-grid conn-form">
-              <div v-if="timeMode === 'NTP'" class="field span-2">
-                <label>NTP 服务器</label>
-                <input v-model.trim="form.time.ntp_server" class="input" :class="{ invalid: errors.ntp }" placeholder="例如 ntp.aliyun.com" />
-                <p v-if="errors.ntp" class="error-text">{{ errors.ntp }}</p>
-              </div>
-              <div v-else class="field span-2">
-                <label>手动时间</label>
-                <input v-model="form.time.manual_local" class="input" type="datetime-local" />
-              </div>
-              <div class="field">
-                <label>时区</label>
-                <select v-model="form.time.timezone" class="select">
-                  <option v-for="tz in timezones" :key="tz" :value="tz">{{ tz }}</option>
-                </select>
-              </div>
-              <div class="field">
-                <label>最近同步</label>
-                <input :value="form.time.last_sync" class="input mono" disabled />
-              </div>
-            </div>
-            <p class="hint conn-hint">
-              时间字段会标注可信度：TIME_VALID 表示已完成可靠同步，TIME_ESTIMATED 为推算时间，TIME_UNKNOWN 表示无可靠时间源。
-            </p>
+        <div class="card-body">
+          <div class="segmented full">
+            <button :class="{ active: timeMode === 'NTP' }" @click="form.time.mode = 'NTP'">NTP 自动同步</button>
+            <button :class="{ active: timeMode === 'Manual' }" @click="form.time.mode = 'Manual'">手动设置</button>
           </div>
 
-          <div class="conn-section">
-            <div class="conn-head">
-              <h4>网络</h4>
-              <button class="switch" :class="{ on: form.network.dhcp }" aria-label="DHCP 开关" @click="form.network.dhcp = !form.network.dhcp"></button>
+          <div class="form-grid" style="margin-top: 16px">
+            <div v-if="timeMode === 'NTP'" class="field span-2">
+              <label>NTP 服务器</label>
+              <input v-model.trim="form.time.ntp_server" class="input" :class="{ invalid: errors.ntp }" placeholder="例如 ntp.aliyun.com" />
+              <p v-if="errors.ntp" class="error-text">{{ errors.ntp }}</p>
             </div>
-            <div class="row between dhcp-row">
-              <span>DHCP 客户端</span>
-              <StatusBadge :tone="form.network.dhcp ? 'ok' : 'muted'" :label="form.network.dhcp ? '已启用（自动获取）' : '已关闭（手动）'" plain />
+            <div v-else class="field span-2">
+              <label>手动时间</label>
+              <input v-model="form.time.manual_local" class="input" type="datetime-local" />
             </div>
-            <div class="form-grid">
-              <div class="field">
-                <label>IPv4 地址</label>
-                <input v-model.trim="form.network.ip" class="input mono" :disabled="form.network.dhcp" :class="{ invalid: errors.ip }" />
-                <p v-if="errors.ip" class="error-text">{{ errors.ip }}</p>
-              </div>
-              <div class="field">
-                <label>子网掩码</label>
-                <input v-model.trim="form.network.mask" class="input mono" :disabled="form.network.dhcp" :class="{ invalid: errors.mask }" />
-                <p v-if="errors.mask" class="error-text">{{ errors.mask }}</p>
-              </div>
-              <div class="field">
-                <label>默认网关</label>
-                <input v-model.trim="form.network.gateway" class="input mono" :disabled="form.network.dhcp" :class="{ invalid: errors.gateway }" />
-                <p v-if="errors.gateway" class="error-text">{{ errors.gateway }}</p>
-              </div>
-              <div class="field">
-                <label>DNS 服务器</label>
-                <input v-model.trim="form.network.dns" class="input mono" :disabled="form.network.dhcp" :class="{ invalid: errors.dns }" />
-                <p v-if="errors.dns" class="error-text">{{ errors.dns }}</p>
-              </div>
+            <div class="field">
+              <label>时区</label>
+              <select v-model="form.time.timezone" class="select">
+                <option v-for="tz in timezones" :key="tz" :value="tz">{{ tz }}</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>最近同步</label>
+              <input :value="form.time.last_sync" class="input mono" disabled />
             </div>
           </div>
+          <p class="hint" style="margin-top: 12px">
+            时间字段会标注可信度：TIME_VALID 表示已完成可靠同步，TIME_ESTIMATED 为推算时间，TIME_UNKNOWN 表示无可靠时间源。
+          </p>
         </div>
       </section>
 
@@ -360,7 +309,7 @@ onMounted(load)
     <ConfirmDialog
       :open="confirmOpen"
       title="保存系统配置？"
-      message="将写入设备身份、网络与时间、账户与上报设置，并应用到当前设备。"
+      message="将写入设备身份、时间、账户与上报设置，并应用到当前设备。"
       detail="网络参数变更可能导致当前会话中断，请确认配置无误后再保存。"
       confirm-text="保存并应用"
       tone="primary"
@@ -442,40 +391,6 @@ onMounted(load)
   background: var(--brand);
   color: #fff;
 }
-.dhcp-row {
-  margin-bottom: 14px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink-2);
-}
-.conn-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 28px;
-}
-.conn-section + .conn-section {
-  border-left: 1px solid var(--line);
-  padding-left: 28px;
-}
-.conn-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.conn-head h4 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink);
-}
-.conn-form {
-  margin-top: 16px;
-}
-.conn-hint {
-  margin-top: 12px;
-}
 .conn-state {
   display: flex;
   align-items: center;
@@ -507,18 +422,6 @@ onMounted(load)
   }
   .grid.cols-2.account-upload {
     grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 1000px) {
-  .conn-grid {
-    grid-template-columns: 1fr;
-    gap: 24px 0;
-  }
-  .conn-section + .conn-section {
-    border-left: none;
-    border-top: 1px solid var(--line);
-    padding-left: 0;
-    padding-top: 24px;
   }
 }
 @media (max-width: 640px) {
