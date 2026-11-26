@@ -237,7 +237,11 @@ onBeforeUnmount(() => {
           </button>
 
           <transition name="submenu">
-            <div v-show="openGroup === group.title" class="nav-sub">
+            <div
+              v-show="openGroup === group.title"
+              class="nav-sub"
+              :style="{ '--sub-h': `${group.items.length * 44}px` }"
+            >
               <RouterLink
                 v-for="item in group.items"
                 :key="item.name"
@@ -529,7 +533,7 @@ onBeforeUnmount(() => {
   flex: none;
   color: #8494a7;
   transform: rotate(0deg);
-  transition: transform 0.22s;
+  transition: transform 0.24s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .nav-parent.open .nav-arrow {
   transform: rotate(90deg);
@@ -566,11 +570,28 @@ onBeforeUnmount(() => {
 
 .submenu-enter-active,
 .submenu-leave-active {
-  transition: opacity 0.18s ease;
+  transition: max-height 0.24s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.18s ease,
+    transform 0.24s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .submenu-enter-from,
 .submenu-leave-to {
+  max-height: 0;
   opacity: 0;
+  transform: translateY(-4px);
+}
+.submenu-enter-to,
+.submenu-leave-from {
+  max-height: var(--sub-h);
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .submenu-enter-active,
+  .submenu-leave-active,
+  .nav-arrow {
+    transition: none;
+  }
 }
 
 .sidebar-foot {
