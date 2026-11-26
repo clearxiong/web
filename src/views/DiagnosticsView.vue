@@ -325,6 +325,7 @@ onBeforeUnmount(() => {
   font-weight: 600;
   color: var(--ink);
 }
+th.num,
 td.num {
   text-align: right;
   font-variant-numeric: tabular-nums;
