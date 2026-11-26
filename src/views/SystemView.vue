@@ -5,7 +5,6 @@ import StatusBadge from '../components/StatusBadge.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import api from '../mock/api'
 import { useToast } from '../stores/toast'
-import { formatTemp } from '../utils/format'
 
 const toast = useToast()
 
@@ -17,12 +16,6 @@ const confirmOpen = ref(false)
 const newPassword = ref('')
 const confirmPassword = ref('')
 const uploadSecret = ref('')
-const deviceTemp = ref(null)
-
-const envTemp = computed(() => {
-  if (deviceTemp.value == null) return '—'
-  return formatTemp(deviceTemp.value, form.value?.environment.temp_unit || 'C')
-})
 
 const protocols = ['HTTP', 'TCP', 'MQTT', 'None']
 const timezones = ['UTC+08:00 中国标准时间', 'UTC+00:00 UTC', 'UTC+09:00 日本标准时间']
@@ -94,10 +87,9 @@ function validate() {
 }
 
 async function load() {
-  const [config, snapshot] = await Promise.all([api.getConfig(), api.getDevice()])
+  const config = await api.getConfig()
   config.time.manual_local = config.time.manual_time ? config.time.manual_time.replace(' ', 'T').slice(0, 16) : ''
   form.value = config
-  deviceTemp.value = snapshot.device.temperature_c
   original.value = JSON.stringify(config)
   newPassword.value = ''
   confirmPassword.value = ''
@@ -159,7 +151,7 @@ onMounted(load)
     <div v-else class="stack">
       <section class="card">
         <div class="card-head">
-          <h3 class="card-title">系统信息</h3>
+          <h3 class="card-title">设备身份</h3>
           <span class="dirty-flag" :class="{ on: dirty }">
             <i class="dot" :class="dirty ? 'warn' : 'ok'"></i>{{ dirty ? '有未保存的修改' : '已同步' }}
           </span>
@@ -199,19 +191,22 @@ onMounted(load)
         </div>
       </section>
 
-      <div class="grid cols-2">
-        <section class="card">
-          <div class="card-head">
-            <h3 class="card-title">系统时间</h3>
-            <StatusBadge tone="ok" :label="form.time.quality === 'TIME_VALID' ? '时间可信' : form.time.quality" />
-          </div>
-          <div class="card-body">
+      <section class="card">
+        <div class="card-head">
+          <h3 class="card-title">网络与时间</h3>
+        </div>
+        <div class="card-body conn-grid">
+          <div class="conn-section">
+            <div class="conn-head">
+              <h4>时间</h4>
+              <StatusBadge tone="ok" :label="form.time.quality === 'TIME_VALID' ? '时间可信' : form.time.quality" />
+            </div>
             <div class="segmented full">
               <button :class="{ active: timeMode === 'NTP' }" @click="form.time.mode = 'NTP'">NTP 自动同步</button>
               <button :class="{ active: timeMode === 'Manual' }" @click="form.time.mode = 'Manual'">手动设置</button>
             </div>
 
-            <div class="form-grid" style="margin-top: 16px">
+            <div class="form-grid conn-form">
               <div v-if="timeMode === 'NTP'" class="field span-2">
                 <label>NTP 服务器</label>
                 <input v-model.trim="form.time.ntp_server" class="input" :class="{ invalid: errors.ntp }" placeholder="例如 ntp.aliyun.com" />
@@ -232,18 +227,16 @@ onMounted(load)
                 <input :value="form.time.last_sync" class="input mono" disabled />
               </div>
             </div>
-            <p class="hint" style="margin-top: 12px">
+            <p class="hint conn-hint">
               时间字段会标注可信度：TIME_VALID 表示已完成可靠同步，TIME_ESTIMATED 为推算时间，TIME_UNKNOWN 表示无可靠时间源。
             </p>
           </div>
-        </section>
 
-        <section class="card">
-          <div class="card-head">
-            <h3 class="card-title">IP 地址设置</h3>
-            <button class="switch" :class="{ on: form.network.dhcp }" aria-label="DHCP 开关" @click="form.network.dhcp = !form.network.dhcp"></button>
-          </div>
-          <div class="card-body">
+          <div class="conn-section">
+            <div class="conn-head">
+              <h4>网络</h4>
+              <button class="switch" :class="{ on: form.network.dhcp }" aria-label="DHCP 开关" @click="form.network.dhcp = !form.network.dhcp"></button>
+            </div>
             <div class="row between dhcp-row">
               <span>DHCP 客户端</span>
               <StatusBadge :tone="form.network.dhcp ? 'ok' : 'muted'" :label="form.network.dhcp ? '已启用（自动获取）' : '已关闭（手动）'" plain />
@@ -271,10 +264,10 @@ onMounted(load)
               </div>
             </div>
           </div>
-        </section>
-      </div>
+        </div>
+      </section>
 
-      <div class="grid cols-2">
+      <div class="grid cols-2 account-upload">
         <section class="card">
           <div class="card-head">
             <h3 class="card-title">账户与安全</h3>
@@ -309,72 +302,51 @@ onMounted(load)
 
         <section class="card">
           <div class="card-head">
-            <h3 class="card-title">环境设置</h3>
-            <AppIcon name="temperature" :size="18" style="color: var(--ink-3)" />
+            <h3 class="card-title">数据上报</h3>
+            <button class="switch" :class="{ on: form.upload.enabled }" aria-label="上报开关" @click="form.upload.enabled = !form.upload.enabled"></button>
           </div>
           <div class="card-body">
-            <div class="segmented full">
-              <button :class="{ active: form.environment.temp_unit === 'C' }" @click="form.environment.temp_unit = 'C'">摄氏度 °C</button>
-              <button :class="{ active: form.environment.temp_unit === 'F' }" @click="form.environment.temp_unit = 'F'">华氏度 °F</button>
-            </div>
-            <div class="env-preview">
-              <span class="env-icon"><AppIcon name="temperature" :size="22" /></span>
-              <div>
-                <span class="env-label">当前环境温度</span>
-                <b>{{ envTemp }}</b>
+            <div class="form-grid">
+              <div class="field">
+                <label>上报协议</label>
+                <select v-model="form.upload.protocol" class="select" :disabled="!form.upload.enabled">
+                  <option v-for="p in protocols" :key="p" :value="p">{{ p }}</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>上报地址</label>
+                <input v-model.trim="form.upload.host" class="input mono" :disabled="!form.upload.enabled || form.upload.protocol === 'None'" :class="{ invalid: errors.uploadHost }" />
+                <p v-if="errors.uploadHost" class="error-text">{{ errors.uploadHost }}</p>
+              </div>
+              <div class="field">
+                <label>端口</label>
+                <input v-model.number="form.upload.port" class="input mono" type="number" min="1" max="65535" :disabled="!form.upload.enabled || form.upload.protocol === 'None'" :class="{ invalid: errors.uploadPort }" />
+                <p v-if="errors.uploadPort" class="error-text">{{ errors.uploadPort }}</p>
+              </div>
+              <div class="field">
+                <label>上报周期（秒）</label>
+                <input v-model.number="form.upload.interval_seconds" class="input" type="number" min="5" max="3600" :disabled="!form.upload.enabled || form.upload.protocol === 'None'" :class="{ invalid: errors.uploadInterval }" />
+                <p v-if="errors.uploadInterval" class="error-text">{{ errors.uploadInterval }}</p>
+              </div>
+              <div class="field">
+                <label>认证密钥</label>
+                <input v-model="uploadSecret" class="input" type="password" :disabled="!form.upload.enabled" placeholder="留空表示不修改" />
+                <p class="hint">密钥不回显，修改时重新输入</p>
+              </div>
+              <div class="field">
+                <label>连接状态</label>
+                <div class="conn-state">
+                  <StatusBadge :tone="form.upload.state === 'connected' ? 'ok' : 'warn'" :label="form.upload.state === 'connected' ? '已连接' : '未连接'" />
+                  <span class="muted">最近成功 {{ form.upload.last_success }}</span>
+                </div>
               </div>
             </div>
-            <p class="hint" style="margin-top: 12px">温度单位仅影响显示，不改变采集数据与告警阈值。</p>
+            <p class="hint" style="margin-top: 12px">
+              事件上报采用至少一次投递，接收端需按唯一事件 ID 去重。上报成功确认前不会删除本地事件。
+            </p>
           </div>
         </section>
       </div>
-
-      <section class="card">
-        <div class="card-head">
-          <h3 class="card-title">数据上报</h3>
-          <button class="switch" :class="{ on: form.upload.enabled }" aria-label="上报开关" @click="form.upload.enabled = !form.upload.enabled"></button>
-        </div>
-        <div class="card-body">
-          <div class="form-grid cols-3-grid">
-            <div class="field">
-              <label>上报协议</label>
-              <select v-model="form.upload.protocol" class="select" :disabled="!form.upload.enabled">
-                <option v-for="p in protocols" :key="p" :value="p">{{ p }}</option>
-              </select>
-            </div>
-            <div class="field">
-              <label>上报地址</label>
-              <input v-model.trim="form.upload.host" class="input mono" :disabled="!form.upload.enabled || form.upload.protocol === 'None'" :class="{ invalid: errors.uploadHost }" />
-              <p v-if="errors.uploadHost" class="error-text">{{ errors.uploadHost }}</p>
-            </div>
-            <div class="field">
-              <label>端口</label>
-              <input v-model.number="form.upload.port" class="input mono" type="number" min="1" max="65535" :disabled="!form.upload.enabled || form.upload.protocol === 'None'" :class="{ invalid: errors.uploadPort }" />
-              <p v-if="errors.uploadPort" class="error-text">{{ errors.uploadPort }}</p>
-            </div>
-            <div class="field">
-              <label>上报周期（秒）</label>
-              <input v-model.number="form.upload.interval_seconds" class="input" type="number" min="5" max="3600" :disabled="!form.upload.enabled || form.upload.protocol === 'None'" :class="{ invalid: errors.uploadInterval }" />
-              <p v-if="errors.uploadInterval" class="error-text">{{ errors.uploadInterval }}</p>
-            </div>
-            <div class="field">
-              <label>认证密钥</label>
-              <input v-model="uploadSecret" class="input" type="password" :disabled="!form.upload.enabled" placeholder="留空表示不修改" />
-              <p class="hint">密钥不回显，修改时重新输入</p>
-            </div>
-            <div class="field">
-              <label>连接状态</label>
-              <div class="conn-state">
-                <StatusBadge :tone="form.upload.state === 'connected' ? 'ok' : 'warn'" :label="form.upload.state === 'connected' ? '已连接' : '未连接'" />
-                <span class="muted">最近成功 {{ form.upload.last_success }}</span>
-              </div>
-            </div>
-          </div>
-          <p class="hint" style="margin-top: 12px">
-            事件上报采用至少一次投递，接收端需按唯一事件 ID 去重。上报成功确认前不会删除本地事件。
-          </p>
-        </div>
-      </section>
 
       <section class="notice">
         <AppIcon name="info" :size="17" />
@@ -388,7 +360,7 @@ onMounted(load)
     <ConfirmDialog
       :open="confirmOpen"
       title="保存系统配置？"
-      message="将写入系统信息、时间、网络、账户与环境设置，并应用到当前设备。"
+      message="将写入设备身份、网络与时间、账户与上报设置，并应用到当前设备。"
       detail="网络参数变更可能导致当前会话中断，请确认配置无误后再保存。"
       confirm-text="保存并应用"
       tone="primary"
@@ -476,8 +448,33 @@ onMounted(load)
   font-weight: 600;
   color: var(--ink-2);
 }
-.cols-3-grid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.conn-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 28px;
+}
+.conn-section + .conn-section {
+  border-left: 1px solid var(--line);
+  padding-left: 28px;
+}
+.conn-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.conn-head h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.conn-form {
+  margin-top: 16px;
+}
+.conn-hint {
+  margin-top: 12px;
 }
 .conn-state {
   display: flex;
@@ -488,40 +485,6 @@ onMounted(load)
 }
 .conn-state span {
   font-size: 11px;
-}
-.env-preview {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 16px;
-  padding: 14px;
-  border-radius: 4px;
-  background: var(--warn-soft);
-  border: 1px solid var(--warn-line);
-}
-.env-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 4px;
-  background: #fbe7c6;
-  color: var(--warn);
-  display: grid;
-  place-items: center;
-  flex: none;
-}
-.env-preview div {
-  display: flex;
-  flex-direction: column;
-}
-.env-label {
-  font-size: 11px;
-  color: var(--ink-3);
-}
-.env-preview b {
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
 }
 .notice {
   display: flex;
@@ -542,13 +505,24 @@ onMounted(load)
   .readonly-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .cols-3-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .grid.cols-2.account-upload {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 1000px) {
+  .conn-grid {
+    grid-template-columns: 1fr;
+    gap: 24px 0;
+  }
+  .conn-section + .conn-section {
+    border-left: none;
+    border-top: 1px solid var(--line);
+    padding-left: 0;
+    padding-top: 24px;
   }
 }
 @media (max-width: 640px) {
-  .readonly-grid,
-  .cols-3-grid {
+  .readonly-grid {
     grid-template-columns: 1fr;
   }
 }
