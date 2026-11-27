@@ -387,12 +387,6 @@ onBeforeUnmount(() => {
   font-size: 13px;
   letter-spacing: 0;
 }
-.loc {
-  max-width: 150px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .card-foot {
   display: flex;
   align-items: center;

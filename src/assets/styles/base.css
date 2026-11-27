@@ -423,15 +423,6 @@ ul {
   color: var(--danger);
 }
 
-.form-grid {
-  display: grid;
-  gap: 16px 18px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.form-grid .span-2 {
-  grid-column: span 2;
-}
-
 .switch {
   position: relative;
   width: 44px;
@@ -557,17 +548,6 @@ table.data tbody tr:last-child td {
   align-items: center;
   gap: 10px;
 }
-.row.between {
-  justify-content: space-between;
-}
-.wrap {
-  flex-wrap: wrap;
-}
-.stack {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
 
 .chip {
   height: 30px;
@@ -655,12 +635,6 @@ table.data tbody tr:last-child td {
   .grid.cols-4,
   .grid.channels {
     grid-template-columns: 1fr;
-  }
-  .form-grid {
-    grid-template-columns: 1fr;
-  }
-  .form-grid .span-2 {
-    grid-column: auto;
   }
   .kpi-value {
     font-size: 26px;

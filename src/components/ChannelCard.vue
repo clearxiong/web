@@ -158,17 +158,4 @@ const recentText = computed(() =>
   font-size: 10px;
   color: var(--ink-3);
 }
-.ch-foot {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-top: 9px;
-}
-.sig {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  color: var(--ink-3);
-}
 </style>

@@ -302,16 +302,11 @@ function goEvents() {
   margin-left: 2px;
   color: var(--ink-3);
 }
-.life-big.ok,
 .life-big.good {
   color: var(--ok);
 }
-.life-big.warning,
-.life-big.attention {
+.life-big.warning {
   color: var(--warn);
-}
-.life-big.fault {
-  color: var(--danger);
 }
 .life-side {
   text-align: right;

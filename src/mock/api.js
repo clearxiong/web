@@ -21,9 +21,7 @@ import {
   injectEvent,
   pushLog,
   EVENT_TYPES,
-  EVENT_LEVELS,
-  CHANNEL_STATUS,
-  OPTICAL_STATE
+  EVENT_LEVELS
 } from './db'
 
 const LATENCY = [160, 380]
@@ -58,11 +56,6 @@ export const api = {
   // GET /api/v1/device
   getDevice() {
     return respond(getDevice)
-  },
-
-  // GET /api/v1/channels
-  getChannels() {
-    return respond(() => getDevice().channels)
   },
 
   // GET /api/v1/channels/:id
@@ -152,9 +145,7 @@ export const api = {
 
   meta: {
     EVENT_TYPES,
-    EVENT_LEVELS,
-    CHANNEL_STATUS,
-    OPTICAL_STATE
+    EVENT_LEVELS
   }
 }
 
