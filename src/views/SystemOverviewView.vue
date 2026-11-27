@@ -110,8 +110,7 @@ onMounted(load)
             <b class="tile-value" :class="{ mono: tile.mono }">{{ tile.value }}</b>
           </section>
         </div>
-        <h3 class="tile-section-title">存储使用情况</h3>
-        <div class="grid cols-4 tile-grid">
+        <div class="grid cols-4 tile-grid storage-grid">
           <section v-for="tile in storageTiles" :key="tile.label" class="card tile">
             <span class="tile-label">{{ tile.label }}</span>
             <b class="tile-value">{{ tile.value }}</b>
@@ -188,10 +187,8 @@ onMounted(load)
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
-.tile-section-title {
-  margin: 24px 0 14px;
-  font-size: 14.5px;
-  font-weight: 700;
+.storage-grid {
+  margin-top: 20px;
 }
 
 @media (max-width: 640px) {
