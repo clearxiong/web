@@ -8,7 +8,7 @@ import StatusBadge from '../components/StatusBadge.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { useDeviceStore } from '../stores/device'
 import api from '../mock/api'
-import { formatDateTime, timeAgo } from '../utils/format'
+import { formatDate, formatDateTime } from '../utils/format'
 
 const { state, refresh } = useDeviceStore()
 
@@ -57,7 +57,7 @@ const filtered = computed(() => {
   return channels.value.filter((c) => {
     if (statusFilter.value && c.status !== statusFilter.value) return false
     if (moduleFilter.value && c.module_id !== Number(moduleFilter.value)) return false
-    if (kw && !`${c.name} ${c.location} ${c.state_label} M${c.module_id} ${c.module_address}`.toLowerCase().includes(kw)) return false
+    if (kw && !`${c.name} ${c.alias} ${c.state_label} M${c.module_id}`.toLowerCase().includes(kw)) return false
     return true
   })
 })
@@ -165,7 +165,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="search">
             <AppIcon name="search" :size="15" />
-            <input v-model="keyword" class="input" type="search" placeholder="搜索通道 / 安装位置" />
+            <input v-model="keyword" class="input" type="search" placeholder="搜索通道 / 名称" />
           </div>
           <button class="btn sm ghost" @click="resetFilters">重置</button>
         </div>
@@ -177,13 +177,12 @@ onBeforeUnmount(() => {
             <thead>
               <tr>
                 <th>通道</th>
-                <th style="min-width: 180px">安装位置</th>
+                <th style="min-width: 140px">名称</th>
                 <th>所属模块</th>
                 <th style="min-width: 150px">剩余寿命</th>
                 <th class="num">浪涌计数</th>
                 <th>最近事件</th>
                 <th>通道状态</th>
-                <th class="col-op">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -191,20 +190,14 @@ onBeforeUnmount(() => {
                 <td>
                   <span class="ch-name">{{ ch.name }}</span>
                 </td>
-                <td class="loc">{{ ch.location }}</td>
-                <td>
-                  <span class="mono">{{ ch.module_address }}</span>
-                  <span class="muted"> · M{{ ch.module_id }}</span>
-                </td>
+                <td class="loc">{{ ch.alias }}</td>
+                <td class="nowrap">M{{ ch.module_id }}</td>
                 <td>
                   <LifeBar :percent="ch.life_percent" :threshold="ch.alarm_threshold" />
                 </td>
                 <td class="num strong">{{ ch.surge_count.toLocaleString() }}</td>
-                <td class="nowrap">{{ ch.last_event_time ? timeAgo(ch.last_event_time) : '—' }}</td>
+                <td class="nowrap mono">{{ ch.last_event_time ? formatDate(ch.last_event_time) : '—' }}</td>
                 <td><StatusBadge :tone="toneMap[ch.status]" :label="ch.state_label" /></td>
-                <td class="col-op">
-                  <button class="link-btn" @click.stop="openChannel(ch)">详情</button>
-                </td>
               </tr>
             </tbody>
           </table>

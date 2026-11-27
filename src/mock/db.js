@@ -83,24 +83,25 @@ const MODULE_LOCATIONS = [
 ]
 
 // 16 路防雷通道：每路一块 SPD，寿命、浪涌计数各自独立
+// alias 是现场给通道起的别称，按所保护的回路命名
 // surge_count 是出厂以来的累计浪涌次数，按真实场景每路每月 0–2 次、投运约两年估算
 const CHANNEL_BASE = [
-  { life_percent: 96, surge_count: 18 },
-  { life_percent: 94, surge_count: 9 },
-  { life_percent: 91, surge_count: 26 },
-  { life_percent: 88, surge_count: 6 },
-  { life_percent: 93, surge_count: 14 },
-  { life_percent: 90, surge_count: 11 },
-  { life_percent: 84, surge_count: 21 },
-  { life_percent: 81, surge_count: 4 },
-  { life_percent: 79, surge_count: 23 },
-  { life_percent: 76, surge_count: 12 },
-  { life_percent: 72, surge_count: 8, reset_mode: 'Reset' },
-  { life_percent: 68, surge_count: 5 },
-  { life_percent: 95, surge_count: 16 },
-  { life_percent: 92, surge_count: 7 },
-  { life_percent: 89, surge_count: 19 },
-  { life_percent: 86, surge_count: 3 }
+  { alias: '总进线配电', life_percent: 96, surge_count: 18 },
+  { alias: '照明回路', life_percent: 94, surge_count: 9 },
+  { alias: '空调配电', life_percent: 91, surge_count: 26 },
+  { alias: '插座回路', life_percent: 88, surge_count: 6 },
+  { alias: 'UPS 进线', life_percent: 93, surge_count: 14 },
+  { alias: '交换机柜', life_percent: 90, surge_count: 11 },
+  { alias: '监控主机', life_percent: 84, surge_count: 21 },
+  { alias: '门禁控制器', life_percent: 81, surge_count: 4 },
+  { alias: '东侧摄像机', life_percent: 79, surge_count: 23 },
+  { alias: '球场照明', life_percent: 76, surge_count: 12 },
+  { alias: '室外配电箱', life_percent: 72, surge_count: 8, reset_mode: 'Reset' },
+  { alias: '周界报警', life_percent: 68, surge_count: 5 },
+  { alias: '监控服务器', life_percent: 95, surge_count: 16 },
+  { alias: '存储阵列', life_percent: 92, surge_count: 7 },
+  { alias: '机房空调', life_percent: 89, surge_count: 19 },
+  { alias: '消防主机', life_percent: 86, surge_count: 3 }
 ]
 
 const state = {
@@ -138,6 +139,7 @@ function buildChannels() {
     return {
       channel_id: i,
       name: `CH${pad(i)}`,
+      alias: base.alias,
       module_id: moduleId,
       module_address: MODULE_META[moduleId - 1].address,
       location: `${MODULE_LOCATIONS[moduleId - 1]} · ${lineNo} 路`,

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import StatusBadge from './StatusBadge.vue'
 import LifeBar from './LifeBar.vue'
-import { timeAgo } from '../utils/format'
+import { formatDate } from '../utils/format'
 
 const props = defineProps({
   channel: { type: Object, required: true }
@@ -20,7 +20,7 @@ const toneMap = {
 const tone = computed(() => toneMap[props.channel.status] || 'muted')
 const moduleLabel = computed(() => `M${props.channel.module_id}`)
 const recentText = computed(() =>
-  props.channel.last_event_time ? timeAgo(props.channel.last_event_time) : '暂无事件'
+  props.channel.last_event_time ? formatDate(props.channel.last_event_time) : '暂无事件'
 )
 </script>
 
@@ -34,7 +34,7 @@ const recentText = computed(() =>
       <StatusBadge :tone="tone" :label="channel.state_label" :live="channel.status === 'ALARM'" />
     </div>
 
-    <p class="ch-loc">{{ channel.location }}</p>
+    <p class="ch-loc">{{ channel.alias }}</p>
 
     <div class="ch-metrics">
       <div>
