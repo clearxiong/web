@@ -32,7 +32,7 @@ const routes = [
         path: 'surge-settings',
         name: 'surge-settings',
         component: SurgeSettingsView,
-        meta: { title: '浪涌设置' }
+        meta: { title: '设备设置' }
       },
       { path: 'system', name: 'system', component: SystemView, meta: { title: '系统设置' } },
       {

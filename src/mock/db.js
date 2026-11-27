@@ -893,6 +893,7 @@ export function getSurgeSettings() {
     return {
       channel_id: c.channel_id,
       name: c.name,
+      alias: c.alias,
       module_id: c.module_id,
       module_address: c.module_address,
       reset_mode: c.reset_mode,
@@ -913,7 +914,7 @@ export function saveSurgeSettings(rows) {
     if (!ch) return
     ch.reset_mode = row.reset_mode
     ch.alarm_threshold = Number(row.alarm_threshold)
-    ch.location = row.location
+    ch.alias = String(row.alias).trim()
     if (row.reset_mode === 'Reset') {
       ch.surge_count = 0
     }

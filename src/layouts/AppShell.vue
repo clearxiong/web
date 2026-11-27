@@ -17,7 +17,8 @@ const toast = useToast()
 
 const navLinks = [
   { name: 'overview', to: '/', label: '首页', icon: 'home' },
-  { name: 'channels', to: '/channels', label: '设备状态', icon: 'channels' }
+  { name: 'channels', to: '/channels', label: '设备状态', icon: 'channels' },
+  { name: 'surge-settings', to: '/surge-settings', label: '设备设置', icon: 'shield' }
 ]
 
 const navGroups = [
@@ -35,7 +36,6 @@ const navGroups = [
     items: [
       { name: 'system-overview', to: '/system/overview', label: '系统总览' },
       { name: 'system', to: '/system', label: '系统设置' },
-      { name: 'surge-settings', to: '/surge-settings', label: '浪涌设置' },
       { name: 'system-network', to: '/system/network', label: '网络管理' },
       { name: 'diagnostics', to: '/diagnostics', label: '系统通知' }
     ]

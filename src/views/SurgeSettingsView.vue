@@ -32,7 +32,7 @@ function editableSnapshot(list) {
       channel_id: r.channel_id,
       reset_mode: r.reset_mode,
       alarm_threshold: Number(r.alarm_threshold),
-      location: r.location
+      alias: r.alias
     }))
   )
 }
@@ -80,10 +80,10 @@ function validate() {
     const t = Number(r.alarm_threshold)
     if (!Number.isFinite(t) || t < 0 || t > 100) {
       next[r.channel_id] = '告警阈值需为 0–100 的数字'
-    } else if (!String(r.location).trim()) {
-      next[r.channel_id] = '安装位置不能为空'
-    } else if (String(r.location).length > 128) {
-      next[r.channel_id] = '安装位置不能超过 128 字符'
+    } else if (!String(r.alias).trim()) {
+      next[r.channel_id] = '名称不能为空'
+    } else if (String(r.alias).length > 32) {
+      next[r.channel_id] = '名称不能超过 32 字符'
     }
   })
   errors.value = next
@@ -123,7 +123,7 @@ onMounted(load)
 <template>
   <div class="page">
     <div class="page-head">
-      <h1 class="page-title">浪涌设置</h1>
+      <h1 class="page-title">设备设置</h1>
       <div class="row">
         <button class="btn" :disabled="!dirty" @click="revert">撤销修改</button>
         <button class="btn primary" :disabled="!dirty || saving" @click="askSave">
@@ -166,22 +166,29 @@ onMounted(load)
           <thead>
             <tr>
               <th>通道</th>
+              <th style="min-width: 160px">名称</th>
               <th>所属模块</th>
               <th>状态</th>
               <th style="min-width: 150px">剩余寿命</th>
               <th class="num">浪涌计数</th>
               <th style="min-width: 160px">重置计数</th>
               <th style="min-width: 150px">告警阈值</th>
-              <th style="min-width: 190px">安装位置</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="r in visibleRows" :key="r.channel_id">
               <td><b class="ch">{{ r.name }}</b></td>
-              <td class="mono">
-                {{ r.module_address }}
-                <span class="muted"> · M{{ r.module_id }}</span>
+              <td>
+                <input
+                  v-model.trim="r.alias"
+                  class="input sm-input wide"
+                  type="text"
+                  maxlength="32"
+                  :class="{ invalid: errors[r.channel_id] }"
+                />
+                <p v-if="errors[r.channel_id]" class="cell-error">{{ errors[r.channel_id] }}</p>
               </td>
+              <td class="nowrap">M{{ r.module_id }}</td>
               <td><StatusBadge :tone="statusTone[r.status] || 'muted'" :label="r.status_label" /></td>
               <td><LifeBar :percent="r.life_percent" :threshold="r.alarm_threshold" /></td>
               <td class="num strong">{{ r.surge_count.toLocaleString() }}</td>
@@ -205,16 +212,6 @@ onMounted(load)
                   <span>%</span>
                 </div>
               </td>
-              <td>
-                <input
-                  v-model.trim="r.location"
-                  class="input sm-input wide"
-                  type="text"
-                  maxlength="128"
-                  :class="{ invalid: errors[r.channel_id] }"
-                />
-                <p v-if="errors[r.channel_id]" class="cell-error">{{ errors[r.channel_id] }}</p>
-              </td>
             </tr>
           </tbody>
         </table>
@@ -227,8 +224,8 @@ onMounted(load)
 
     <ConfirmDialog
       :open="confirmOpen"
-      title="保存浪涌设置？"
-      message="将把 16 路防雷通道的重置方式、告警阈值与安装位置写入设备。"
+      title="保存设备设置？"
+      message="将把 16 路防雷通道的重置方式、告警阈值与名称写入设备。"
       :detail="resetCount > 0 ? `其中 ${resetCount} 路通道为 Reset 模式，保存后其浪涌计数将归零。` : ''"
       confirm-text="保存设置"
       tone="primary"
