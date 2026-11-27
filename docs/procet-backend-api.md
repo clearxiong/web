@@ -479,26 +479,42 @@
 
 分页系统日志。
 
-**查询参数**：`page`（默认 1）、`page_size`（默认 12）、`level`（`INFO` / `WARN` / `ERROR`，可选）。
+**查询参数**：`page`（默认 1）、`page_size`（默认 10）、`level`（`INFO` / `WARN` / `ERROR`，可选）、`keyword`（匹配 ID / 内容 / 操作人，可选）、`start` / `end`（日期 `YYYY-MM-DD`，含当日，可选）。
 
 **响应**
 
 ```json
 {
   "items": [
-    { "log_id": 96, "level": "INFO", "source": "system", "source_label": "系统", "message": "系统启动完成，进入正常监测状态", "timestamp_ms": 1732826924000, "time": "2026-11-25 14:00:00" }
+    {
+      "log_id": 96,
+      "level": "INFO",
+      "level_label": "通知",
+      "source": "system",
+      "source_label": "系统",
+      "operator": "sys",
+      "message": "系统启动完成，进入正常监测状态",
+      "timestamp_ms": 1732826924000,
+      "time": "2026-11-25 14:00:00"
+    }
   ],
-  "total": 96,
+  "total": 36,
+  "all_total": 36,
   "page": 1,
-  "page_size": 12
+  "page_size": 10,
+  "page_count": 4
 }
 ```
+
+- `total`：当前筛选条件下的条数；`all_total`：不受筛选影响的总条数
+- `operator`：`sys`（设备自动写入）或 `admin`（用户操作）
+- `level_label`：通知 / 警告 / 错误
 
 按 `timestamp_ms` 倒序。
 
 ### `DELETE /syslog`
 
-清除全部系统日志。**注意：会删除用户日志数据，前端已二次确认。** 响应：`{ "cleared": <被清除条数> }`。
+清除系统日志。请求体可选，携带与 `GET /syslog` 相同的 `level` / `keyword` / `start` / `end` 时只清除匹配的日志；不传则清除全部。**注意：会删除用户日志数据，前端已二次确认。** 响应：`{ "cleared": <被清除条数> }`。
 
 ---
 
@@ -599,8 +615,8 @@ STM32 采集模块固件升级。请求：
 | GET / PUT | `/config` | 系统设置 | 整体读取/保存 |
 | GET / PUT | `/surge-settings` | 浪涌设置 | 16 路通道的设置 |
 | GET | `/diagnostics` | 通信诊断 | 模块/存储/网络，5s 刷新 |
-| GET | `/syslog` | 通信诊断 | 分页系统日志 |
-| DELETE | `/syslog` | 通信诊断 | 清空日志（破坏性） |
+| GET | `/syslog` | 系统通知 | 分页+关键字/日期/类型筛选 |
+| DELETE | `/syslog` | 系统通知 | 清除匹配日志或全部（破坏性） |
 | POST | `/maintenance/reboot` | 维护 | 重启 |
 | POST | `/maintenance/factory-reset` | 维护 | 恢复出厂（破坏性） |
 | GET | `/maintenance/config-export` | 维护 | 导出配置 JSON |

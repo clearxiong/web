@@ -104,8 +104,8 @@ export const api = {
   },
 
   // DELETE /api/v1/syslog
-  clearSyslog() {
-    return respond(clearSyslog)
+  clearSyslog(query) {
+    return respond(() => clearSyslog(query))
   },
 
   // POST /api/v1/maintenance/reboot

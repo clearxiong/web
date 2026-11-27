@@ -53,6 +53,12 @@ export const EVENT_LEVELS = {
   3: { label: '严重', tone: 'danger' }
 }
 
+export const LOG_LEVELS = {
+  INFO: { label: '通知', tone: 'info' },
+  WARN: { label: '警告', tone: 'warn' },
+  ERROR: { label: '错误', tone: 'danger' }
+}
+
 export const CHANNEL_STATUS = {
   NORMAL: { key: 'NORMAL', label: '正常', tone: 'ok' },
   ALARM: { key: 'ALARM', label: '告警', tone: 'warn' },
@@ -271,7 +277,9 @@ const LOG_TEMPLATES = [
   { level: 'INFO', source: 'system', message: 'NTP 时间同步完成，时间可信度为 TIME_VALID' },
   { level: 'ERROR', source: 'i2c', message: '模块 3 连续 5 次无响应，判定为离线 4.2 秒' },
   { level: 'INFO', source: 'system', message: '模块 3 恢复上线，补读未确认事件 2 条' },
-  { level: 'INFO', source: 'diagnostics', message: '设备自检完成，未发现硬件故障' }
+  { level: 'INFO', source: 'diagnostics', message: '设备自检完成，未发现硬件故障' },
+  { level: 'INFO', source: 'system', message: '用户 admin 登录成功', operator: 'admin' },
+  { level: 'INFO', source: 'system', message: '用户 admin 退出登录', operator: 'admin' }
 ]
 const SOURCE_LABEL = {
   system: '系统',
@@ -296,6 +304,7 @@ function seedSyslog() {
       level: tpl.level,
       source: tpl.source,
       source_label: SOURCE_LABEL[tpl.source],
+      operator: tpl.operator || 'sys',
       message: tpl.message,
       timestamp_ms: ms,
       time: formatDateTime(ms)
@@ -643,13 +652,15 @@ export function injectEvent(channelId) {
   return event
 }
 
-export function pushLog(level, source, message) {
+export function pushLog(level, source, message, operator = 'sys') {
   const now = Date.now()
   const log = {
     log_id: state.nextLogId++,
     level,
+    level_label: LOG_LEVELS[level]?.label || level,
     source,
     source_label: SOURCE_LABEL[source] || source,
+    operator,
     message,
     timestamp_ms: now,
     time: formatDateTime(now)
@@ -658,24 +669,50 @@ export function pushLog(level, source, message) {
   return log
 }
 
-export function getSyslogPage({ page = 1, page_size = 12, level = '' } = {}) {
-  tick()
+function filterSyslog({ level = '', keyword = '', start = '', end = '' } = {}) {
+  const kw = String(keyword).trim().toLowerCase()
   let list = state.syslog
   if (level) list = list.filter((l) => l.level === level)
+  if (kw) {
+    list = list.filter((l) =>
+      `${l.log_id} ${l.message} ${l.operator} ${l.source_label}`.toLowerCase().includes(kw)
+    )
+  }
+  if (start) {
+    const t = new Date(`${start}T00:00:00`).getTime()
+    if (!Number.isNaN(t)) list = list.filter((l) => l.timestamp_ms >= t)
+  }
+  if (end) {
+    const t = new Date(`${end}T23:59:59`).getTime()
+    if (!Number.isNaN(t)) list = list.filter((l) => l.timestamp_ms <= t)
+  }
+  return list
+}
+
+export function getSyslogPage({ page = 1, page_size = 10, level = '', keyword = '', start = '', end = '' } = {}) {
+  tick()
+  const list = filterSyslog({ level, keyword, start, end })
   const total = list.length
-  const start = (page - 1) * page_size
+  const startIdx = (page - 1) * page_size
   return {
-    items: list.slice(start, start + page_size),
+    items: list.slice(startIdx, startIdx + page_size).map((l) => ({
+      ...l,
+      level_label: LOG_LEVELS[l.level]?.label || l.level
+    })),
     total,
+    all_total: state.syslog.length,
     page,
-    page_size
+    page_size,
+    page_count: Math.max(1, Math.ceil(total / page_size))
   }
 }
 
-export function clearSyslog() {
-  const count = state.syslog.length
-  state.syslog = []
-  pushLog('INFO', 'system', `已清除系统日志，共 ${count} 条记录`)
+export function clearSyslog(query = {}) {
+  const targets = filterSyslog(query)
+  const ids = new Set(targets.map((l) => l.log_id))
+  const count = ids.size
+  state.syslog = state.syslog.filter((l) => !ids.has(l.log_id))
+  pushLog('INFO', 'system', `已清除 ${count} 条系统日志`, 'admin')
   return { cleared: count }
 }
 
