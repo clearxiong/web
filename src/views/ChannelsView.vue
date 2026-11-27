@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import ChannelCard from '../components/ChannelCard.vue'
 import ChannelDetailDrawer from '../components/ChannelDetailDrawer.vue'
+import LifeBar from '../components/LifeBar.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { useDeviceStore } from '../stores/device'
@@ -24,8 +25,8 @@ let timer = null
 const statusMeta = [
   { key: '', label: '全部' },
   { key: 'NORMAL', label: '正常', tone: 'ok' },
-  { key: 'ALARM', label: '触发/锁存', tone: 'warn' },
-  { key: 'FAIL', label: '接口异常', tone: 'danger' },
+  { key: 'ALARM', label: '告警', tone: 'warn' },
+  { key: 'FAIL', label: '通道异常', tone: 'danger' },
   { key: 'OFFLINE', label: '模块离线', tone: 'muted' },
   { key: 'UNKNOWN', label: '未知', tone: 'info' }
 ]
@@ -39,6 +40,9 @@ const toneMap = {
 }
 
 const channels = computed(() => state.channels)
+const lowLifeCount = computed(
+  () => channels.value.filter((c) => c.life_percent < c.alarm_threshold).length
+)
 
 const counts = computed(() => {
   const base = { '': channels.value.length }
@@ -53,7 +57,7 @@ const filtered = computed(() => {
   return channels.value.filter((c) => {
     if (statusFilter.value && c.status !== statusFilter.value) return false
     if (moduleFilter.value && c.module_id !== Number(moduleFilter.value)) return false
-    if (kw && !`${c.name} ${c.kind_name} ${c.state_label} M${c.module_id} ${c.module_address}`.toLowerCase().includes(kw)) return false
+    if (kw && !`${c.name} ${c.location} ${c.state_label} M${c.module_id} ${c.module_address}`.toLowerCase().includes(kw)) return false
     return true
   })
 })
@@ -97,6 +101,10 @@ onBeforeUnmount(() => {
           <i class="dot" :class="(state.device?.fault_count ?? 0) > 0 ? 'warn' : 'ok'"></i>异常通道
           <b>{{ state.device?.fault_count ?? 0 }}</b>
         </span>
+        <span class="metric">
+          <i class="dot" :class="lowLifeCount > 0 ? 'warn' : 'ok'"></i>低于阈值
+          <b>{{ lowLifeCount }}</b>
+        </span>
       </div>
     </div>
 
@@ -112,7 +120,6 @@ onBeforeUnmount(() => {
               <th>模块</th>
               <th>地址</th>
               <th>状态</th>
-              <th style="min-width: 110px">剩余寿命</th>
               <th>固件</th>
               <th class="num">心跳</th>
               <th class="num">I²C 错误</th>
@@ -128,9 +135,6 @@ onBeforeUnmount(() => {
               <td><b class="mod-name">M{{ m.module_id }}</b></td>
               <td class="mono">{{ m.address }}</td>
               <td><StatusBadge :tone="m.online ? 'ok' : 'muted'" :label="m.online ? '在线' : '离线'" live /></td>
-              <td>
-                <span class="mono" :class="{ alert: m.life_percent < m.alarm_threshold }">{{ Math.round(m.life_percent) }}%</span>
-              </td>
               <td class="mono">{{ m.firmware }}</td>
               <td class="num">{{ m.heartbeat_counter.toLocaleString() }}</td>
               <td class="num" :class="{ alert: m.communication_error_count > 20 }">{{ m.communication_error_count }}</td>
@@ -189,7 +193,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="search">
             <AppIcon name="search" :size="15" />
-            <input v-model="keyword" class="input" type="search" placeholder="搜索通道 / 接口类型" />
+            <input v-model="keyword" class="input" type="search" placeholder="搜索通道 / 安装位置" />
           </div>
           <button class="btn sm ghost" @click="resetFilters">重置</button>
         </div>
@@ -201,12 +205,12 @@ onBeforeUnmount(() => {
             <thead>
               <tr>
                 <th>通道</th>
-                <th>接口类型</th>
+                <th style="min-width: 180px">安装位置</th>
                 <th>所属模块</th>
-                <th style="min-width: 120px">模块寿命</th>
-                <th class="num">事件次数</th>
+                <th style="min-width: 150px">剩余寿命</th>
+                <th class="num">浪涌计数</th>
                 <th>最近事件</th>
-                <th>接口状态</th>
+                <th>通道状态</th>
                 <th class="col-op">操作</th>
               </tr>
             </thead>
@@ -215,17 +219,15 @@ onBeforeUnmount(() => {
                 <td>
                   <span class="ch-name">{{ ch.name }}</span>
                 </td>
-                <td>{{ ch.kind_name }}</td>
+                <td class="loc">{{ ch.location }}</td>
                 <td>
                   <span class="mono">{{ ch.module_address }}</span>
                   <span class="muted"> · M{{ ch.module_id }}</span>
                 </td>
                 <td>
-                  <span class="mono" :class="{ 'life-low': ch.module_life_percent < 80 }">
-                    {{ Math.round(ch.module_life_percent) }}%
-                  </span>
+                  <LifeBar :percent="ch.life_percent" :threshold="ch.alarm_threshold" />
                 </td>
-                <td class="num strong">{{ ch.event_count.toLocaleString() }}</td>
+                <td class="num strong">{{ ch.surge_count.toLocaleString() }}</td>
                 <td class="nowrap">{{ ch.last_event_time ? timeAgo(ch.last_event_time) : '—' }}</td>
                 <td><StatusBadge :tone="toneMap[ch.status]" :label="ch.state_label" /></td>
                 <td class="col-op">
@@ -260,7 +262,7 @@ onBeforeUnmount(() => {
         <span v-else>共 {{ channels.length }} 路通道</span>
         <span class="foot-note">
           <AppIcon name="info" :size="13" />
-          状态口径：正常、阈值触发、光敏反馈异常、模块离线或未知；模块寿命为参考估算。
+          状态口径：正常、寿命告警、浪涌触发、通道异常、模块离线或未知；寿命为依据浪涌次数与额定冲击次数的风险估算。
         </span>
       </div>
     </section>
@@ -270,9 +272,9 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.life-low {
-  color: var(--danger);
-  font-weight: 700;
+.loc {
+  color: var(--ink-2);
+  font-size: 12.5px;
 }
 .head-metrics {
   display: flex;

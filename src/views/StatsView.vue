@@ -14,18 +14,18 @@ const loading = ref(false)
 const updatedAt = ref(null)
 
 const typeColors = {
-  阈值触发: '#1d5fd6',
-  光敏变化: '#d97706',
-  通信异常: '#7c3aed',
-  模块离线: '#dc2626',
-  队列溢出: '#64748b'
+  SURGE_TRIGGER: '#1d5fd6',
+  LIFE_LOW: '#d97706',
+  COMM_ERROR: '#7c3aed',
+  MODULE_OFFLINE: '#dc2626',
+  QUEUE_OVERFLOW: '#64748b'
 }
 
 const typeData = computed(() =>
   (stats.value?.type_distribution || []).map((t) => ({
     label: t.label,
     value: t.count,
-    color: typeColors[t.label]
+    color: typeColors[t.key]
   }))
 )
 
@@ -37,15 +37,12 @@ const dailyMax = computed(() =>
   Math.max(1, ...(stats.value?.daily || []).map((d) => d.count))
 )
 
-const slotColors = ['#1d5fd6', '#0f9d8f', '#d97706', '#7c3aed']
-const slotNames = ['霍尔', '光敏', '锁存', 'I²C']
-
 const channelData = computed(() =>
-  (stats.value?.channel_event_count || []).map((c, i) => ({
+  (stats.value?.channel_event_count || []).map((c) => ({
     ...c,
-    label: c.label.split(' ')[0],
+    label: c.label,
     title: c.label,
-    color: slotColors[i % slotColors.length]
+    color: '#1d5fd6'
   }))
 )
 
@@ -124,7 +121,7 @@ onMounted(load)
               :height="238"
               color="#1d5fd6"
               unit="次"
-              caption="近 30 天 · 阈值触发（次）"
+              caption="近 30 天 · 浪涌触发（次）"
             />
           </div>
         </section>
@@ -147,14 +144,9 @@ onMounted(load)
 
       <section class="card full-row">
         <div class="card-head">
-          <h3 class="card-title">16 个接口通道事件次数</h3>
+          <h3 class="card-title">16 路通道浪涌次数</h3>
         </div>
         <div class="card-body">
-          <div class="chart-legend">
-            <span v-for="(name, i) in slotNames" :key="name">
-              <i :style="{ background: slotColors[i] }"></i>{{ name }}
-            </span>
-          </div>
           <BarChart :data="channelData" :height="250" unit="次" caption="单位：次" />
         </div>
       </section>
@@ -163,7 +155,7 @@ onMounted(load)
         <section class="card">
           <div class="card-head">
             <div>
-              <h3 class="card-title">模块事件对比</h3>
+              <h3 class="card-title">模块浪涌计数对比</h3>
             </div>
           </div>
           <div class="card-body">
@@ -199,8 +191,8 @@ onMounted(load)
               <li>
                 <span class="ab-icon warn"><AppIcon name="alert" :size="15" /></span>
                 <div>
-                  <b>{{ stats.optical_fault_count }}</b>
-                  <span>光敏异常通道</span>
+                  <b>{{ stats.life_alarm_count }}</b>
+                  <span>寿命告警通道</span>
                 </div>
                 <em>当前</em>
               </li>
@@ -246,15 +238,15 @@ onMounted(load)
         <div class="card-body health-body">
           <div class="health-col">
             <div class="hcol-top"><b class="ok">{{ stats.health_summary.good }}</b><span>寿命充足 ≥90%</span></div>
-            <div class="progress ok"><span :style="{ width: (stats.health_summary.good / 4) * 100 + '%' }"></span></div>
+            <div class="progress ok"><span :style="{ width: (stats.health_summary.good / 16) * 100 + '%' }"></span></div>
           </div>
           <div class="health-col">
             <div class="hcol-top"><b class="warn">{{ stats.health_summary.attention }}</b><span>建议巡检 80–90%</span></div>
-            <div class="progress warn"><span :style="{ width: (stats.health_summary.attention / 4) * 100 + '%' }"></span></div>
+            <div class="progress warn"><span :style="{ width: (stats.health_summary.attention / 16) * 100 + '%' }"></span></div>
           </div>
           <div class="health-col">
             <div class="hcol-top"><b class="danger">{{ stats.health_summary.warning }}</b><span>接近阈值 &lt;80%</span></div>
-            <div class="progress danger"><span :style="{ width: (stats.health_summary.warning / 4) * 100 + '%' }"></span></div>
+            <div class="progress danger"><span :style="{ width: (stats.health_summary.warning / 16) * 100 + '%' }"></span></div>
           </div>
         </div>
       </section>

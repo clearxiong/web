@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import StatusBadge from './StatusBadge.vue'
+import LifeBar from './LifeBar.vue'
 import { timeAgo } from '../utils/format'
 
 const props = defineProps({
@@ -33,12 +34,12 @@ const recentText = computed(() =>
       <StatusBadge :tone="tone" :label="channel.state_label" :live="channel.status === 'ALARM'" />
     </div>
 
-    <p class="ch-kind">{{ channel.kind_name }}</p>
+    <p class="ch-loc">{{ channel.location }}</p>
 
     <div class="ch-metrics">
       <div>
-        <b>{{ channel.event_count.toLocaleString() }}</b>
-        <span>事件次数</span>
+        <b>{{ channel.surge_count.toLocaleString() }}</b>
+        <span>浪涌计数</span>
       </div>
       <div>
         <b class="recent">{{ recentText }}</b>
@@ -46,10 +47,9 @@ const recentText = computed(() =>
       </div>
     </div>
 
-    <div class="ch-module">
-      <span>所属模块</span>
-      <b>{{ moduleLabel }}</b>
-      <em>剩余寿命 {{ Math.round(channel.module_life_percent) }}%</em>
+    <div class="ch-life">
+      <span>剩余寿命</span>
+      <LifeBar :percent="channel.life_percent" :threshold="channel.alarm_threshold" thin />
     </div>
   </button>
 </template>
@@ -99,32 +99,27 @@ const recentText = computed(() =>
   padding: 1px 5px;
   letter-spacing: 0.4px;
 }
-.ch-kind {
+.ch-loc {
   margin-top: 6px;
   font-size: 11.5px;
-  font-weight: 600;
-  color: var(--ink-2);
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.ch-module {
+.ch-life {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin-top: 9px;
   font-size: 10.5px;
   color: var(--ink-3);
 }
-.ch-module b {
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--ink-2);
-  background: var(--surface-3);
-  border-radius: 4px;
-  padding: 1px 5px;
+.ch-life > span {
+  flex: none;
 }
-.ch-module em {
-  font-style: normal;
-  margin-left: auto;
-  font-variant-numeric: tabular-nums;
+.ch-life :deep(.life) {
+  flex: 1;
 }
 .ch-metrics {
   display: grid;

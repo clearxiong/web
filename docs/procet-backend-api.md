@@ -10,12 +10,15 @@
 
 > **领域模型约定**（影响多个接口，务必先读）
 >
-> 硬件为 4 个 STM32 采集模块，每模块提供 4 个接口通道，共 16 路。
+> 硬件为 4 个 STM32 采集模块，每个模块带 4 路防雷通道，共 16 路；每路通道接一块可更换的 SPD。
 >
-> - 通道 `CH(模块-1)*4 + 接口序号`，接口序号 1–4 依次为：霍尔比较器 GPIO、光敏状态采集、事件捕获与锁存、I2C 从机通信。
-> - **寿命、浪涌计数、告警阈值、安装位置、重置方式属于模块级**（共 4 条寿命），不属于通道。
-> - 事件按类型归属到对应接口：`HALL_TRIGGER`→接口1、`OPTICAL_CHANGE`→接口2、`QUEUE_OVERFLOW`→接口3、`COMM_ERROR`/`MODULE_OFFLINE`→接口4。
-> - 浪涌事件的「累计浪涌事件总数」只统计各模块的霍尔通道（接口1）。
+> - 通道编号 `CH(模块-1)*4 + 路序号`，同一模块内路序号为 1–4。
+> - **寿命、浪涌计数、告警阈值、安装位置、重置方式属于通道级**（16 条寿命），每路通道各自独立。
+> - 模块只负责通信与事件队列：在线状态、I²C/CRC 错误、心跳、队列占用、固件版本。
+> - 通道状态：`NORMAL` 正常 / `ALARM` 告警（寿命低于阈值，或近期浪涌触发）/ `FAIL` 通道异常 / `OFFLINE` 模块离线 / `UNKNOWN` 未知。
+> - 事件分两类：
+>   - 通道事件：`SURGE_TRIGGER`（`surge_count +1`）、`LIFE_LOW`，带 `channel_id`。
+>   - 模块事件：`QUEUE_OVERFLOW`、`MODULE_OFFLINE`、`COMM_ERROR`，`channel_id = null`，不计入任何通道的浪涌计数。
 
 ---
 
@@ -82,7 +85,7 @@
     "online_modules": 4,
     "total_modules": 4,
     "channel_count": 16,
-    "total_event_count": 4510,
+    "total_event_count": 2112,
     "fault_count": 2,
     "last_event_time": "2026-11-25 14:24:53",
     "last_event_ago": "8 分钟前",
@@ -97,20 +100,20 @@
       "address": "0x20",
       "firmware": "1.4.2",
       "online": true,
-      "life_percent": 86,
-      "alarm_threshold": 80,
-      "location": "A 区弱电井 · 1F",
-      "reset_mode": "Accumulate",
-      "event_count": 1281,
       "status": "NORMAL",
-      "status_label": "正常",
+      "status_label": "在线",
       "heartbeat_counter": 224137,
+      "communication_error_count": 4,
+      "crc_error_count": 1,
+      "restart_count": 0,
       "pending_event_count": 0,
       "queue_capacity": 64,
       "queue_used": 0,
       "queue_free": 64,
+      "event_overflow_count": 0,
       "last_communication_time": "2026-11-25T13:59:59.000Z",
-      "last_comm_ago": 2
+      "last_comm_ago": 2,
+      "channel_ids": [1, 2, 3, 4]
     }
   ],
   "channels": [
@@ -119,44 +122,30 @@
       "name": "CH01",
       "module_id": 1,
       "module_address": "0x20",
-      "kind": "HALL",
-      "kind_name": "霍尔比较器",
-      "kind_desc": "霍尔比较器 GPIO，外部中断捕获浪涌阈值触发",
-      "hall_state": 0,
-      "optical_state": "NORMAL",
+      "location": "A 区弱电井 · 1F · 1 路",
+      "life_percent": 96,
+      "alarm_threshold": 80,
+      "reset_mode": "Accumulate",
+      "surge_count": 138,
       "communication_state": "ONLINE",
-      "event_count": 1281,
+      "fault_code": 0,
       "last_event_time": "2026-11-25 14:24:53",
       "last_event_at": 1732826693000,
-      "module_life_percent": 86,
-      "location": "A 区弱电井 · 1F",
       "status": "NORMAL",
       "status_label": "正常",
-      "state_label": "未触发",
-      "hall_label": "未触发",
-      "optical_label": "正常",
-      "optical_tone": "ok",
+      "state_label": "正常",
       "health": "good",
-      "health_text": "霍尔比较器输入正常，可捕获阈值触发"
+      "health_text": "剩余寿命充足，监测正常"
     }
   ]
 }
 ```
 
-**`modules[].status` 取值**：`NORMAL`（正常）/ `ALARM`（寿命告警）/ `OFFLINE`（离线）。判定：`!online → OFFLINE`；`life_percent < alarm_threshold → ALARM`；否则 `NORMAL`。
+**`modules[].status` 取值**：`NORMAL`（在线）/ `OFFLINE`（离线）。模块不再展示寿命，`moduleView` 只返回通信与队列指标。
 
-**`channels[].kind` 取值**（按接口序号固定）：
+**`channels[].status` 取值**：`NORMAL` / `ALARM` / `FAIL` / `OFFLINE` / `UNKNOWN`。判定顺序：所属模块离线 → `OFFLINE`；通道故障注入 → `FAIL` / `UNKNOWN`；`life_percent < alarm_threshold` → `ALARM`（`state_label` 寿命告警）；近期浪涌窗口内 → `ALARM`（`state_label` 浪涌触发）；否则 `NORMAL`。
 
-| 序号 | kind | kind_name | 状态语义（`state_label`） |
-|---|---|---|---|
-| 1 | `HALL` | 霍尔比较器 | `NORMAL` 未触发 / `ALARM` 已触发（4s 窗口内） |
-| 2 | `OPTICAL` | 光敏采集 | `NORMAL` 正常 / `FAIL` 异常 / `UNKNOWN` 未知 |
-| 3 | `LATCH` | 事件锁存 | `NORMAL` 空闲 / `ALARM` 锁存 N 条 |
-| 4 | `I2C` | I2C 从机 | `NORMAL` 在线 / `OFFLINE` 通信异常 |
-
-**`channels[].status` 取值**：`NORMAL` / `ALARM` / `FAIL` / `OFFLINE` / `UNKNOWN`，`status_label` 为对应中文（正常/事件触发/状态异常/监测失效/未知）。
-
-**`channels[].health` 取值**：`good` / `attention` / `fault` / `unknown`，驱动卡片左侧色条。
+**`channels[].health` 取值**：`good`（寿命 ≥90%）/ `attention`（80–90%）/ `warning`（<80%）/ `fault`（通道异常或模块离线），驱动卡片左侧色条。
 
 ### `GET /channels`
 
@@ -170,14 +159,14 @@
 
 ```json
 {
-  "channel": { "channel_id": 1, "name": "CH01", "kind": "HALL", "kind_name": "霍尔比较器", "state_label": "未触发", "event_count": 1281, "...": "同 /device 的 channels 元素" },
-  "module": { "module_id": 1, "life_percent": 86, "alarm_threshold": 80, "location": "A 区弱电井 · 1F", "...": "同 modules 元素" },
+  "channel": { "channel_id": 1, "name": "CH01", "location": "A 区弱电井 · 1F · 1 路", "life_percent": 96, "alarm_threshold": 80, "surge_count": 138, "state_label": "正常", "...": "同 /device 的 channels 元素" },
+  "module": { "module_id": 1, "address": "0x20", "online": true, "...": "同 modules 元素（仅通信与队列指标）" },
   "events": [
     {
       "event_id": 306,
       "event_id_text": "000306",
-      "event_type": "HALL_TRIGGER",
-      "type_label": "阈值触发事件",
+      "event_type": "SURGE_TRIGGER",
+      "type_label": "浪涌触发事件",
       "event_level": 2,
       "level_label": "重要",
       "device_timestamp": "2026-11-25 14:24:53",
@@ -190,7 +179,7 @@
 }
 ```
 
-`events`：该通道最近 8 条事件。`daily`：近 14 天每日该通道事件数（`date`/`label`=`MM-DD`/`count`）。
+`events`：该通道最近 8 条事件（只含 `channel_id` 等于该通道的事件，不含模块级事件）。`daily`：近 14 天每日该通道事件数（`date`/`label`=`MM-DD`/`count`）。
 
 ---
 
@@ -206,7 +195,7 @@
 |---|---|---|
 | `page` | int | 页码，从 1 开始，默认 1 |
 | `page_size` | int | 每页条数，默认 20 |
-| `channel_id` | int | 通道 ID（1–16），可选 |
+| `channel_id` | int | 通道 ID（1–16），可选；模块级事件不会匹配任何通道 |
 | `module_id` | int | 模块 ID（1–4），可选 |
 | `event_type` | string | 事件类型，可选 |
 | `event_level` | int | 事件等级 1/2/3，可选 |
@@ -222,22 +211,21 @@
       "event_id": 306,
       "event_id_text": "000306",
       "boot_id": 47,
-      "event_counter": 1281,
+      "event_counter": 138,
       "module_id": 1,
-      "channel_id": 1,
-      "channel_name": "CH01",
-      "event_type": "HALL_TRIGGER",
+      "channel_id": 3,
+      "channel_name": "CH03",
+      "channel_label": "CH03",
+      "event_type": "SURGE_TRIGGER",
       "event_level": 2,
       "device_timestamp": "2026-11-25 14:24:53",
       "timestamp_ms": 1732826693000,
       "time_quality": "TIME_VALID",
       "module_tick": 990214,
-      "hall_state": 1,
-      "optical_state": "NORMAL",
       "event_flags": "0x0001",
       "acknowledged": true,
       "uploaded": false,
-      "type_label": "阈值触发事件",
+      "type_label": "浪涌触发事件",
       "level_label": "重要",
       "time_text": "2026-11-25 14:24:53"
     }
@@ -249,11 +237,13 @@
 }
 ```
 
-**`event_type` 取值**（`event_type_label` 对应中文）：`HALL_TRIGGER` 阈值触发事件 / `OPTICAL_CHANGE` 光敏状态变化 / `COMM_ERROR` 通信异常 / `MODULE_OFFLINE` 模块离线 / `QUEUE_OVERFLOW` 队列溢出。
+**`event_type` 取值**：`SURGE_TRIGGER` 浪涌触发事件（通道级）/ `LIFE_LOW` 寿命低于阈值（通道级）/ `COMM_ERROR` 通信异常（模块级）/ `MODULE_OFFLINE` 模块离线（模块级）/ `QUEUE_OVERFLOW` 队列溢出（模块级）。
+
+**模块级事件**的 `channel_id` 与 `channel_name` 为 `null`，`event_counter` 为 `null`，`channel_label` 为「模块 Mx」。前端列表、详情与 CSV 统一使用 `channel_label`。
 
 **`event_level`**：`1` 一般 / `2` 重要 / `3` 严重。
 
-**`event_flags`**：`0x0001` 普通 / `0x0040` 通信 / `0x0081` 队列。
+**`event_flags`**：`0x0001` 浪涌 / `0x0040` 通信 / `0x0080` 模块离线 / `0x0081` 队列 / `0x0100` 寿命告警。
 
 结果按 `timestamp_ms` 倒序。前端在此响应基础上做 CSV 导出。
 
@@ -269,34 +259,35 @@
 
 ```json
 {
-  "total_event_count": 4510,
-  "channel_event_count": [ { "channel_id": 1, "label": "CH01 霍尔比较器", "count": 1281 } ],
-  "module_event_count": [ { "module_id": 1, "label": "模块 1", "count": 1361 } ],
-  "daily_event_count": 4,
-  "monthly_event_count": 251,
-  "high_level_count": 138,
-  "optical_fault_count": 1,
+  "total_event_count": 2112,
+  "channel_event_count": [ { "channel_id": 1, "label": "CH01", "count": 138 } ],
+  "module_event_count": [ { "module_id": 1, "label": "模块 1", "count": 564 } ],
+  "daily_event_count": 5,
+  "monthly_event_count": 222,
+  "high_level_count": 122,
+  "life_alarm_count": 4,
   "module_offline_count": 2,
   "event_overflow_count": 1,
   "daily": [ { "date": "2026-10-27", "label": "10-27", "count": 3 } ],
   "monthly": [ { "month": "2025-12", "label": "12月", "count": 92 } ],
-  "type_distribution": [ { "key": "HALL_TRIGGER", "label": "阈值触发", "count": 229 } ],
-  "health_summary": { "good": 2, "attention": 1, "warning": 1 }
+  "type_distribution": [ { "key": "SURGE_TRIGGER", "label": "浪涌触发", "count": 243 } ],
+  "health_summary": { "good": 7, "attention": 5, "warning": 4 }
 }
 ```
 
 | 字段 | 说明 |
 |---|---|
-| `total_event_count` | 累计浪涌事件总数，**仅统计各模块霍尔通道（接口1）事件** |
-| `daily_event_count` | 今日事件数 |
-| `monthly_event_count` | 本月事件数 |
+| `total_event_count` | 16 路通道 `surge_count` 之和 |
+| `daily_event_count` | 今日浪涌触发事件数 |
+| `monthly_event_count` | 本月浪涌触发事件数 |
 | `high_level_count` | 近 30 天等级 ≥2 的事件数 |
-| `daily` | 近 30 天每日事件（倒序时间，末项为今日） |
-| `monthly` | 近 12 个月事件 |
-| `type_distribution` | 事件类型分布，`label` 为短标签 |
-| `health_summary` | 按 **模块** 寿命分层，`good`≥90% / `attention` 80–90% / `warning`<80%，三者之和为 4 |
+| `life_alarm_count` | 剩余寿命低于各自告警阈值的通道数 |
+| `daily` | 近 30 天每日浪涌触发事件（末项为今日） |
+| `monthly` | 近 12 个月浪涌触发事件 |
+| `type_distribution` | 事件类型分布（含模块级事件），`label` 为短标签 |
+| `health_summary` | 按 **16 路通道** 寿命分层，`good`≥90% / `attention` 80–90% / `warning`<80%，三者之和为 16 |
 
-`channel_event_count` 覆盖 16 个接口通道；`module_event_count` 为 4 个模块的合计事件数。
+`channel_event_count` 覆盖 16 路通道（`label` 仅为 `CHxx`）；`module_event_count` 为该模块 4 路通道 `surge_count` 之和。
 
 ---
 
@@ -372,25 +363,26 @@
 
 ---
 
-## 6. 浪涌设置（模块级）
+## 6. 浪涌设置（通道级）
 
 ### `GET /surge-settings`
 
-返回 4 个防雷模块的设置项。
+返回 16 路防雷通道的设置项。
 
 **响应**
 
 ```json
 [
   {
+    "channel_id": 1,
+    "name": "CH01",
     "module_id": 1,
-    "module_name": "模块 1",
-    "address": "0x20",
+    "module_address": "0x20",
     "reset_mode": "Accumulate",
     "alarm_threshold": 80,
-    "location": "A 区弱电井 · 1F",
-    "life_percent": 86,
-    "event_count": 1281,
+    "location": "A 区弱电井 · 1F · 1 路",
+    "life_percent": 96,
+    "surge_count": 138,
     "online": true,
     "status": "NORMAL",
     "status_label": "正常"
@@ -400,32 +392,33 @@
 
 | 字段 | 说明 |
 |---|---|
-| `reset_mode` | `Accumulate` 累积 / `Reset` 保存后归零 |
-| `alarm_threshold` | 告警阈值百分比 0–100（寿命低于该值时告警） |
-| `life_percent` | 模块剩余寿命 % |
-| `event_count` | 模块霍尔通道浪涌计数合计 |
-| `status_label` | 正常 / 寿命告警 / 离线 |
+| `reset_mode` | `Accumulate` 持续累积 / `Reset` 保存后归零 |
+| `alarm_threshold` | 告警阈值百分比 0–100（该通道寿命低于此值时告警） |
+| `life_percent` | 该通道剩余寿命 % |
+| `surge_count` | 该通道累计浪涌计数 |
+| `location` | 该通道安装位置 |
+| `status_label` | 正常 / 告警 / 通道异常 / 模块离线 / 未知 |
 
 ### `PUT /surge-settings`
 
-保存模块设置。请求体为对象数组，整表提交。
+保存通道设置。请求体为对象数组，整表提交。
 
 **请求**
 
 ```json
 [
   {
-    "module_id": 1,
+    "channel_id": 1,
     "reset_mode": "Accumulate",
     "alarm_threshold": 80,
-    "location": "A 区弱电井 · 1F"
+    "location": "A 区弱电井 · 1F · 1 路"
   }
 ]
 ```
 
 **约束**：`alarm_threshold` 为 0–100 整数；`location` 必填，最长 128 字符。
 
-**行为**：`reset_mode = "Reset"` 时，后端应将该模块 4 个接口通道的事件计数全部归零。
+**行为**：`reset_mode = "Reset"` 时，后端应只把该通道的 `surge_count` 归零，不影响同模块其他 3 路通道。
 
 **响应**：更新后的 `GET /surge-settings` 结果。
 
@@ -446,8 +439,6 @@
       "module_id": 1,
       "address": "0x20",
       "online": true,
-      "life_percent": 86,
-      "alarm_threshold": 80,
       "firmware": "1.4.2",
       "heartbeat_counter": 224138,
       "communication_error_count": 9,
@@ -476,7 +467,7 @@
 }
 ```
 
-- `modules`：含 `life_percent` / `alarm_threshold` 用于新增的「剩余寿命」列
+- `modules`：仅通信与队列指标（在线状态、心跳、I²C/CRC 错误、重启次数、事件队列、固件版本）；寿命属于通道，不在模块中返回
 - `storage`：4 个分区（事件日志 / 统计文件 / 设备配置 / 系统日志），`percent` 由前端计算也可后端给
 - `network.upload`：上报状态；`secret` 字段在诊断中不返回
 
@@ -543,7 +534,7 @@ STM32 采集模块固件升级。请求：
 - 离线模块返回错误，不应升级
 - 每个 STM32 固件镜像 ≤ 1MB（`.bin` / `.hex`）
 
-**行为**：逐模块烧写；期间对应模块 4 路接口通道暂停采集，状态短暂为「未知」。升级失败的模块会停留在 Bootloader 等待新固件，需重新发起写入（不会自动回滚）。
+**行为**：逐模块烧写；期间对应模块 4 路通道暂停采集，状态短暂为「未知」。升级失败的模块会停留在 Bootloader 等待新固件，需重新发起写入（不会自动回滚）。
 
 **响应**
 
@@ -567,11 +558,11 @@ STM32 采集模块固件升级。请求：
 { "level": "WARN", "source": "system", "message": "管理员导出了设备配置" }
 ```
 
-`level`：`INFO` / `WARN` / `ERROR`。`source`：`system` / `i2c` / `event` / `optical` / `storage` / `upload` / `network` / `diagnostics` / `module`。
+`level`：`INFO` / `WARN` / `ERROR`。`source`：`system` / `i2c` / `event` / `life` / `storage` / `upload` / `network` / `diagnostics` / `module`。
 
 ### `POST /debug/inject-event`（仅 mock）
 
-向指定通道注入一条阈值触发事件，用于演示联动。真实设备**不提供**此接口，接入时应从前端移除「模拟事件」按钮。
+向指定通道注入一条浪涌触发事件，用于演示联动。真实设备**不提供**此接口，接入时应从前端移除「模拟事件」按钮。
 
 ---
 
@@ -579,19 +570,17 @@ STM32 采集模块固件升级。请求：
 
 **事件类型 `event_type`**
 
-| key | label | 短标签 | 默认等级 |
-|---|---|---|---|
-| `HALL_TRIGGER` | 阈值触发事件 | 阈值触发 | 1 或 2 |
-| `OPTICAL_CHANGE` | 光敏状态变化 | 光敏变化 | 2 |
-| `COMM_ERROR` | 通信异常 | 通信异常 | 2 |
-| `MODULE_OFFLINE` | 模块离线 | 模块离线 | 3 |
-| `QUEUE_OVERFLOW` | 队列溢出 | 队列溢出 | 3 |
+| key | label | 短标签 | 默认等级 | 归属 |
+|---|---|---|---|---|
+| `SURGE_TRIGGER` | 浪涌触发事件 | 浪涌触发 | 1 或 2 | 通道 |
+| `LIFE_LOW` | 寿命低于阈值 | 寿命告警 | 2 | 通道 |
+| `COMM_ERROR` | 通信异常 | 通信异常 | 2 | 模块 |
+| `MODULE_OFFLINE` | 模块离线 | 模块离线 | 3 | 模块 |
+| `QUEUE_OVERFLOW` | 队列溢出 | 队列溢出 | 3 | 模块 |
 
 **事件等级 `event_level`**：`1` 一般 / `2` 重要 / `3` 严重
 
-**通道状态 `status`**：`NORMAL` 正常 / `ALARM` 事件触发 / `FAIL` 状态异常 / `OFFLINE` 监测失效 / `UNKNOWN` 未知
-
-**光敏状态 `optical_state`**：`NORMAL` 正常 / `ABNORMAL` 异常 / `UNKNOWN` 未知
+**通道状态 `status`**：`NORMAL` 正常 / `ALARM` 告警（`state_label` 细分寿命告警或浪涌触发）/ `FAIL` 通道异常 / `OFFLINE` 模块离线 / `UNKNOWN` 未知
 
 **日志级别 `level`**：`INFO` / `WARN` / `ERROR`
 
@@ -608,7 +597,7 @@ STM32 采集模块固件升级。请求：
 | GET | `/events` | 事件历史 | 分页+多条件筛选 |
 | GET | `/statistics` | 统计分析 | 全部图表数据 |
 | GET / PUT | `/config` | 系统设置 | 整体读取/保存 |
-| GET / PUT | `/surge-settings` | 浪涌设置 | 4 个模块的设置 |
+| GET / PUT | `/surge-settings` | 浪涌设置 | 16 路通道的设置 |
 | GET | `/diagnostics` | 通信诊断 | 模块/存储/网络，5s 刷新 |
 | GET | `/syslog` | 通信诊断 | 分页系统日志 |
 | DELETE | `/syslog` | 通信诊断 | 清空日志（破坏性） |

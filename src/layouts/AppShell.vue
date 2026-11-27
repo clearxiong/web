@@ -112,7 +112,7 @@ async function onSimulate() {
   simulating.value = true
   try {
     const event = await simulateEvent()
-    toast.warn(`已模拟 ${event.channel_name} 阈值触发事件（ID ${event.event_id_text}）`)
+    toast.warn(`已模拟 ${event.channel_name} 浪涌触发事件（ID ${event.event_id_text}）`)
     resetIdle()
   } catch (err) {
     toast.error(err.message || '模拟事件失败')

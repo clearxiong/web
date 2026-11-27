@@ -74,8 +74,8 @@ function goEvents() {
           <header class="drawer-head">
             <div v-if="detail" class="head-main">
               <div class="head-id">
-                <h3>{{ detail.channel.name }} · {{ detail.channel.kind_name }}</h3>
-                <span class="head-mod">模块 {{ detail.channel.module_id }} · {{ detail.channel.module_address }}</span>
+                <h3>{{ detail.channel.name }}</h3>
+                <span class="head-mod">{{ detail.channel.location }} · 模块 {{ detail.channel.module_id }} · {{ detail.channel.module_address }}</span>
               </div>
               <StatusBadge
                 :tone="toneMap[detail.channel.status] || 'muted'"
@@ -94,40 +94,36 @@ function goEvents() {
             <section class="life-card">
               <div class="life-top">
                 <div>
-                  <p class="mini-label">所属模块 M{{ detail.module.module_id }} · 剩余寿命</p>
+                  <p class="mini-label">本通道剩余寿命</p>
                   <div
                     class="life-big"
-                    :class="detail.module.life_percent < detail.module.alarm_threshold ? 'warning' : 'good'"
+                    :class="detail.channel.life_percent < detail.channel.alarm_threshold ? 'warning' : 'good'"
                   >
-                    {{ Math.round(detail.module.life_percent) }}<small>%</small>
+                    {{ Math.round(detail.channel.life_percent) }}<small>%</small>
                   </div>
                 </div>
                 <div class="life-side">
-                  <p class="mini-label">模块告警阈值</p>
-                  <b>{{ detail.module.alarm_threshold }}%</b>
-                  <p class="mini-label" style="margin-top: 6px">本接口事件次数</p>
-                  <b>{{ detail.channel.event_count.toLocaleString() }}</b>
+                  <p class="mini-label">通道告警阈值</p>
+                  <b>{{ detail.channel.alarm_threshold }}%</b>
+                  <p class="mini-label" style="margin-top: 6px">累计浪涌</p>
+                  <b>{{ detail.channel.surge_count.toLocaleString() }}</b>
                 </div>
               </div>
-              <LifeBar :percent="detail.module.life_percent" :threshold="detail.module.alarm_threshold" />
+              <LifeBar :percent="detail.channel.life_percent" :threshold="detail.channel.alarm_threshold" />
               <p class="life-note">{{ detail.channel.health_text }}</p>
             </section>
 
             <section class="info-grid">
               <div class="info-item">
-                <span>接口类型</span>
-                <b>{{ detail.channel.kind_name }}</b>
-              </div>
-              <div class="info-item">
-                <span>接口状态</span>
+                <span>通道状态</span>
                 <b>
                   <i class="dot" :class="toneMap[detail.channel.status]"></i>
                   {{ detail.channel.state_label }}
                 </b>
               </div>
               <div class="info-item">
-                <span>事件次数</span>
-                <b class="mono">{{ detail.channel.event_count.toLocaleString() }}</b>
+                <span>浪涌计数</span>
+                <b class="mono">{{ detail.channel.surge_count.toLocaleString() }}</b>
               </div>
               <div class="info-item">
                 <span>所属模块</span>
@@ -138,16 +134,52 @@ function goEvents() {
                 <b>{{ detail.channel.last_event_time ? timeAgo(detail.channel.last_event_time) : '暂无事件' }}</b>
               </div>
               <div class="info-item">
+                <span>计数方式</span>
+                <b>{{ detail.channel.reset_mode === 'Reset' ? '保存后归零' : '持续累积' }}</b>
+              </div>
+              <div class="info-item">
                 <span>故障码</span>
                 <b class="mono">{{ detail.channel.fault_code ? '0x' + detail.channel.fault_code.toString(16).padStart(4, '0') : '—' }}</b>
               </div>
               <div class="info-item span-2">
-                <span>模块安装位置</span>
-                <b>{{ detail.module.location }}</b>
+                <span>安装位置</span>
+                <b>{{ detail.channel.location }}</b>
               </div>
-              <div class="info-item span-2">
-                <span>接口说明</span>
-                <b class="kind-desc">{{ detail.channel.kind_desc }}</b>
+            </section>
+
+            <section class="sub-card">
+              <div class="sub-head">
+                <h4>模块通信</h4>
+                <span class="muted">M{{ detail.module.module_id }} · {{ detail.module.address }}</span>
+              </div>
+              <div class="info-grid module-grid">
+                <div class="info-item">
+                  <span>在线状态</span>
+                  <b>
+                    <i class="dot" :class="detail.module.online ? 'ok' : 'muted'"></i>
+                    {{ detail.module.online ? '在线' : '离线' }}
+                  </b>
+                </div>
+                <div class="info-item">
+                  <span>心跳计数</span>
+                  <b class="mono">{{ detail.module.heartbeat_counter.toLocaleString() }}</b>
+                </div>
+                <div class="info-item">
+                  <span>I²C 错误</span>
+                  <b class="mono">{{ detail.module.communication_error_count }}</b>
+                </div>
+                <div class="info-item">
+                  <span>CRC 错误</span>
+                  <b class="mono">{{ detail.module.crc_error_count }}</b>
+                </div>
+                <div class="info-item">
+                  <span>事件队列</span>
+                  <b class="mono">{{ detail.module.queue_used }}/{{ detail.module.queue_capacity }}</b>
+                </div>
+                <div class="info-item">
+                  <span>最近通信</span>
+                  <b>{{ timeAgo(detail.module.last_communication_time) }}</b>
+                </div>
               </div>
             </section>
 
@@ -178,7 +210,7 @@ function goEvents() {
             </section>
 
             <p class="disclaimer">
-              说明：模块寿命为依据累计浪涌计数与器件冲击次数的参考估算，健康提示仅用于运维风险参考，
+              说明：通道寿命为依据累计浪涌次数与器件冲击次数的参考估算，健康提示仅用于运维风险参考，
               不代表器件损伤百分比或精确剩余寿命。
             </p>
           </div>
@@ -196,10 +228,8 @@ function goEvents() {
 </template>
 
 <style scoped>
-.kind-desc {
-  font-weight: 500;
-  color: var(--ink-2);
-  line-height: 1.6;
+.module-grid {
+  margin-top: 10px;
 }
 .drawer-overlay {
   position: fixed;
@@ -272,6 +302,9 @@ function goEvents() {
   flex-direction: column;
   gap: 16px;
   background: var(--surface-2);
+}
+.drawer-body > * {
+  flex: none;
 }
 .life-card {
   background: var(--surface);

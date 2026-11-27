@@ -1,6 +1,4 @@
 <script setup>
-const slotNames = ['霍尔比较器', '光敏采集', '事件锁存', 'I2C 从机']
-
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
@@ -81,13 +79,11 @@ async function exportCsv() {
       { key: 'event_id_text', label: '事件ID' },
       { key: 'time_text', label: '设备时间' },
       { key: 'boot_id', label: 'Boot ID' },
-      { key: 'event_counter', label: '事件序号' },
+      { key: 'event_counter', label: '浪涌序号' },
       { key: 'module_id', label: '模块' },
-      { key: 'channel_name', label: '通道' },
+      { key: 'channel_label', label: '通道' },
       { key: 'type_label', label: '事件类型' },
       { key: 'level_label', label: '事件等级' },
-      { key: 'hall_state', label: '霍尔状态' },
-      { key: 'optical_state', label: '光敏状态' },
       { key: 'acknowledged', label: '已确认' },
       { key: 'uploaded', label: '已上报' },
       { key: 'event_flags', label: '事件标志' }
@@ -153,7 +149,7 @@ onMounted(() => {
           <select v-model="filters.channel_id" class="select" @change="onFilterChange">
             <option value="">全部通道</option>
             <option v-for="i in 16" :key="i" :value="String(i)">
-              CH{{ String(i).padStart(2, '0') }} · {{ slotNames[(i - 1) % 4] }}
+              CH{{ String(i).padStart(2, '0') }}
             </option>
           </select>
         </div>
@@ -198,8 +194,6 @@ onMounted(() => {
               <th>模块</th>
               <th>事件类型</th>
               <th>等级</th>
-              <th>霍尔</th>
-              <th>光敏</th>
               <th>确认 / 上报</th>
               <th class="col-op">操作</th>
             </tr>
@@ -208,12 +202,10 @@ onMounted(() => {
             <tr v-for="ev in items" :key="ev.event_id" class="clickable" @click="openDetail(ev)">
               <td class="mono nowrap">{{ ev.time_text }}</td>
               <td class="mono">{{ ev.event_id_text }}</td>
-              <td><b class="ch">{{ ev.channel_name }}</b></td>
+              <td class="nowrap"><b class="ch">{{ ev.channel_label }}</b></td>
               <td>M{{ ev.module_id }}</td>
               <td>{{ ev.type_label }}</td>
               <td><StatusBadge :tone="levelTone[ev.event_level]" :label="ev.level_label" plain /></td>
-              <td>{{ ev.hall_state ? '触发' : '未触发' }}</td>
-              <td>{{ { NORMAL: '正常', ABNORMAL: '异常', UNKNOWN: '未知' }[ev.optical_state] || '—' }}</td>
               <td>
                 <span class="ack">
                   <i class="dot" :class="ev.acknowledged ? 'ok' : 'warn'"></i>
@@ -263,21 +255,19 @@ onMounted(() => {
         </div>
 
         <dl class="detail-grid">
-          <div><dt>通道</dt><dd>{{ selected.channel_name }} · 模块 {{ selected.module_id }}</dd></div>
+          <div><dt>通道</dt><dd>{{ selected.channel_label }} · 模块 {{ selected.module_id }}</dd></div>
           <div><dt>Boot ID</dt><dd class="mono">{{ selected.boot_id }}</dd></div>
-          <div><dt>事件序号</dt><dd class="mono">{{ selected.event_counter }}</dd></div>
+          <div><dt>浪涌序号</dt><dd class="mono">{{ selected.event_counter ?? '—' }}</dd></div>
           <div><dt>模块时钟</dt><dd class="mono">{{ selected.module_tick }}</dd></div>
           <div><dt>时间可信度</dt><dd>{{ { TIME_VALID: 'TIME_VALID 可靠', TIME_ESTIMATED: 'TIME_ESTIMATED 推算', TIME_UNKNOWN: 'TIME_UNKNOWN 未知' }[selected.time_quality] || selected.time_quality }}</dd></div>
           <div><dt>事件标志</dt><dd class="mono">{{ selected.event_flags }}</dd></div>
-          <div><dt>霍尔状态</dt><dd>{{ selected.hall_state ? '已触发' : '未触发' }}</dd></div>
-          <div><dt>光敏状态</dt><dd>{{ { NORMAL: '正常', ABNORMAL: '异常', UNKNOWN: '未知' }[selected.optical_state] || '—' }}</dd></div>
           <div><dt>持久化</dt><dd><StatusBadge :tone="selected.acknowledged ? 'ok' : 'warn'" :label="selected.acknowledged ? '已确认' : '未确认'" plain /></dd></div>
           <div><dt>上报状态</dt><dd><StatusBadge :tone="selected.uploaded ? 'ok' : 'muted'" :label="selected.uploaded ? '已上报' : '待上报'" plain /></dd></div>
         </dl>
 
         <p class="detail-note">
-          阈值触发事件表示霍尔比较器检测到超过设定阈值的信号，不能据此直接计算 TVS/GDT 吸收能量，
-          也不能等同于一次雷击。事件先持久化再向采集模块 ACK，确保掉电不丢失。
+          浪涌触发事件表示该通道检测到超过设定阈值的信号，不能据此直接计算 TVS/GDT 吸收能量，
+          也不能等同于一次雷击。模块离线、通信异常与队列溢出属于模块级事件，不计入任何通道的浪涌计数。
         </p>
       </div>
       <template #footer>

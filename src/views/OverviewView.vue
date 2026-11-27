@@ -33,18 +33,17 @@ const channels = computed(() => state.channels)
 const modules = computed(() => state.modules)
 
 const health = computed(() => {
-  const mods = modules.value
   const list = channels.value
   return {
-    good: mods.filter((m) => m.life_percent >= 90).length,
-    attention: mods.filter((m) => m.life_percent < 90 && m.life_percent >= 80).length,
-    warning: mods.filter((m) => m.life_percent < 80).length,
+    good: list.filter((c) => c.life_percent >= 90).length,
+    attention: list.filter((c) => c.life_percent < 90 && c.life_percent >= 80).length,
+    warning: list.filter((c) => c.life_percent < 80).length,
     fail: list.filter((c) => ['FAIL', 'OFFLINE'].includes(c.status)).length,
     unknown: list.filter((c) => c.status === 'UNKNOWN').length
   }
 })
 
-const healthTotal = computed(() => Math.max(1, modules.value.length))
+const healthTotal = computed(() => Math.max(1, channels.value.length))
 
 const statusCounts = computed(() => {
   const counts = { NORMAL: 0, ALARM: 0, FAIL: 0, OFFLINE: 0, UNKNOWN: 0 }
@@ -53,16 +52,16 @@ const statusCounts = computed(() => {
 })
 
 const channelStatus = [
-  { key: 'NORMAL', label: '正常 / 未触发 / 空闲', tone: 'ok' },
-  { key: 'ALARM', label: '已触发 / 待读取', tone: 'warn' },
-  { key: 'FAIL', label: '接口异常', tone: 'danger' },
+  { key: 'NORMAL', label: '正常', tone: 'ok' },
+  { key: 'ALARM', label: '告警', tone: 'warn' },
+  { key: 'FAIL', label: '通道异常', tone: 'danger' },
   { key: 'OFFLINE', label: '模块离线', tone: '' },
   { key: 'UNKNOWN', label: '未知', tone: 'info' }
 ]
 
 const typeColors = {
-  阈值触发: '#1d5fd6',
-  光敏变化: '#d97706',
+  浪涌触发: '#1d5fd6',
+  寿命告警: '#d97706',
   通信异常: '#7c3aed',
   模块离线: '#dc2626',
   队列溢出: '#64748b'
@@ -153,7 +152,7 @@ onMounted(async () => {
         />
         <StatCard
           label="监测通道"
-          value="16"
+          :value="device?.channel_count ?? 16"
           unit="路"
           icon="shield"
           accent="#0f9d8f"
@@ -189,10 +188,8 @@ onMounted(async () => {
                 <b>{{ commAgo(m) }}</b>
               </div>
               <div>
-                <span>剩余寿命</span>
-                <b :class="{ danger: m.life_percent < m.alarm_threshold }">
-                  {{ Math.round(m.life_percent) }}%
-                </b>
+                <span>固件版本</span>
+                <b class="mono">{{ m.firmware }}</b>
               </div>
               <div>
                 <span>事件队列</span>
@@ -217,7 +214,7 @@ onMounted(async () => {
               :height="238"
               color="#1d5fd6"
               unit="次"
-              caption="近 30 天 · 阈值触发（次）"
+              caption="近 30 天 · 浪涌触发（次）"
             />
           </div>
         </section>
@@ -271,7 +268,7 @@ onMounted(async () => {
                 <StatusBadge :tone="levelTone[ev.event_level]" :label="ev.level_label" plain />
               </li>
             </ul>
-            <EmptyState v-else icon="events" title="暂无事件记录" desc="发生阈值触发或状态变化后会在此显示" />
+            <EmptyState v-else icon="events" title="暂无事件记录" desc="发生浪涌触发或状态变化后会在此显示" />
           </div>
         </section>
 
@@ -335,19 +332,19 @@ onMounted(async () => {
             <ul class="risk-list">
               <li v-if="health.warning">
                 <i class="dot danger"></i>
-                {{ health.warning }} 个模块剩余寿命低于告警阈值，建议安排模块更换计划。
+                {{ health.warning }} 路通道剩余寿命低于告警阈值，建议安排巡检或更换计划。
               </li>
               <li v-if="health.fail">
                 <i class="dot danger"></i>
-                {{ health.fail }} 个接口通道异常，请检查光敏检测回路或 I²C 通信。
+                {{ health.fail }} 路通道异常或所属模块离线，请检查接线与器件。
               </li>
               <li v-if="health.unknown">
                 <i class="dot info"></i>
-                {{ health.unknown }} 个接口通道状态暂不可确认，等待下一次采集。
+                {{ health.unknown }} 路通道状态暂不可确认，等待下一次采集。
               </li>
               <li v-if="!health.warning && !health.fail && !health.unknown">
                 <i class="dot ok"></i>
-                全部通道状态正常，模块寿命余量充足。
+                全部通道状态正常，寿命余量充足。
               </li>
             </ul>
           </div>

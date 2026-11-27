@@ -27,23 +27,19 @@ npm run preview
 
 ## 领域模型（最容易搞错的地方）
 
-「16 通道」**不是 16 个防雷模块**。硬件是 4 个 STM32 采集模块，每个模块提供 4 个接口通道：
-
-| 通道序号 | 接口 | 说明 |
-|---|---|---|
-| CH(n-1)*4+1 | 霍尔比较器 GPIO | 外部中断捕获浪涌阈值触发 |
-| CH(n-1)*4+2 | 光敏状态采集 | 周期读取光敏检测状态 |
-| CH(n-1)*4+3 | 事件捕获与锁存 | STM32 锁存事件，等待 ESP32 读取 |
-| CH(n-1)*4+4 | I2C 从机通信 | 与 ESP32 主机的 I2C 通道 |
+硬件是 **4 个 STM32 采集模块 + 16 路防雷通道**：每个模块带 4 路通道，每路通道接一块可更换的 SPD。
 
 因此：
 
-- **寿命、浪涌计数、告警阈值、安装位置只属于模块**（4 条寿命），不属于通道
-- 16 路通道只有接口状态、事件次数、最近事件
-- 事件按类型落到对应接口：`HALL_TRIGGER→slot1`、`OPTICAL_CHANGE→slot2`、`QUEUE_OVERFLOW→slot3`、`COMM_ERROR/MODULE_OFFLINE→slot4`
-- 「模拟事件」只会落在霍尔通道上
+- **寿命、浪涌计数、告警阈值、安装位置、重置方式都属于通道**（16 条寿命），每路通道各自独立
+- 模块只负责通信与事件队列：在线状态、I²C/CRC 错误、心跳、队列占用、固件版本
+- 通道状态：`NORMAL` 正常、`ALARM` 告警（寿命低于阈值 → 寿命告警；近期浪涌 → 浪涌触发）、`FAIL` 通道异常、`OFFLINE` 模块离线、`UNKNOWN` 未知
+- 事件分两类：
+  - 通道事件：`SURGE_TRIGGER` 浪涌触发（`surge_count +1`、寿命略降）、`LIFE_LOW` 寿命告警
+  - 模块事件：`QUEUE_OVERFLOW`、`MODULE_OFFLINE`、`COMM_ERROR`，`channel_id = null`，不占用任何通道的浪涌计数
+- 「模拟事件」随机落在某一路通道上
 
-改数据模型时先看 `src/mock/db.js` 里的 `INTERFACE_SLOTS`、`MODULE_BASE`、`SLOT_OF_TYPE`，再动视图。
+改数据模型时先看 `src/mock/db.js` 里的 `CHANNEL_BASE`、`MODULE_LOCATIONS`、`EVENT_TYPES`，再动视图。
 
 ## 架构
 
@@ -73,5 +69,6 @@ npm run preview
 ## 文案与数据约定
 
 - 界面、日志、校验提示一律中文；只保留设备状态码（NORMAL/ALARM/FAIL/OFFLINE/UNKNOWN）
-- 寿命是「剩余寿命 %」，告警阈值也按剩余寿命判定（`life_percent < alarm_threshold` 即 ALARM）；对外文案不得宣称精确剩余寿命，只能表述为风险提示
-- 计数可重置：模块 `reset_mode = 'Reset'` 保存时会把该模块霍尔通道（即浪涌计数）及其余通道事件数归零
+- 寿命是通道级「剩余寿命 %」，告警阈值也按剩余寿命判定（`life_percent < alarm_threshold` 即 ALARM）；对外文案不得宣称精确剩余寿命，只能表述为风险提示
+- 计数可重置：通道 `reset_mode = 'Reset'` 保存时只把该通道的浪涌计数归零，不影响同模块其他 3 路
+- `surge_count` 只由 `SURGE_TRIGGER` 递增；模块级事件不计入任何通道

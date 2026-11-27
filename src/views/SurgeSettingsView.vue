@@ -16,6 +16,7 @@ const saving = ref(false)
 const confirmOpen = ref(false)
 const errors = ref({})
 const baseline = ref('')
+const moduleFilter = ref('')
 
 const statusTone = {
   NORMAL: 'ok',
@@ -28,7 +29,7 @@ const statusTone = {
 function editableSnapshot(list) {
   return JSON.stringify(
     list.map((r) => ({
-      module_id: r.module_id,
+      channel_id: r.channel_id,
       reset_mode: r.reset_mode,
       alarm_threshold: Number(r.alarm_threshold),
       location: r.location
@@ -37,6 +38,12 @@ function editableSnapshot(list) {
 }
 
 const dirty = computed(() => rows.value.length > 0 && editableSnapshot(rows.value) !== baseline.value)
+
+const visibleRows = computed(() =>
+  moduleFilter.value
+    ? rows.value.filter((r) => r.module_id === Number(moduleFilter.value))
+    : rows.value
+)
 
 const belowThreshold = computed(() =>
   rows.value.filter((r) => Number(r.alarm_threshold) > 0 && r.life_percent < Number(r.alarm_threshold))
@@ -72,11 +79,11 @@ function validate() {
   rows.value.forEach((r) => {
     const t = Number(r.alarm_threshold)
     if (!Number.isFinite(t) || t < 0 || t > 100) {
-      next[r.module_id] = '告警阈值需为 0–100 的数字'
+      next[r.channel_id] = '告警阈值需为 0–100 的数字'
     } else if (!String(r.location).trim()) {
-      next[r.module_id] = '安装位置不能为空'
+      next[r.channel_id] = '安装位置不能为空'
     } else if (String(r.location).length > 128) {
-      next[r.module_id] = '安装位置不能超过 128 字符'
+      next[r.channel_id] = '安装位置不能超过 128 字符'
     }
   })
   errors.value = next
@@ -97,7 +104,7 @@ async function doSave() {
     rows.value = await api.saveSurgeSettings(rows.value)
     baseline.value = editableSnapshot(rows.value)
     confirmOpen.value = false
-    toast.success('浪涌模块设置已保存')
+    toast.success('浪涌通道设置已保存')
   } catch (err) {
     toast.error(err.message || '保存失败')
   } finally {
@@ -131,17 +138,23 @@ onMounted(load)
       <StatCard
         label="低于告警阈值"
         :value="belowThreshold"
-        unit="个"
+        unit="路"
         icon="alert"
         accent="var(--warn)"
         :tone="belowThreshold > 0 ? 'warn' : 'ok'"
       />
-      <StatCard label="归零计数模式" :value="resetCount" unit="个" icon="refresh" accent="#7c3aed" />
+      <StatCard label="归零计数模式" :value="resetCount" unit="路" icon="refresh" accent="#7c3aed" />
     </div>
 
     <section class="card table-card">
       <div class="card-head">
-        <h3 class="card-title">4 个防雷模块参数</h3>
+        <div class="head-left">
+          <h3 class="card-title">16 路防雷通道参数</h3>
+          <select v-model="moduleFilter" class="select sm-select module-filter">
+            <option value="">全部模块</option>
+            <option v-for="m in 4" :key="m" :value="String(m)">模块 {{ m }}</option>
+          </select>
+        </div>
         <span class="dirty-flag" :class="{ on: dirty }">
           <i class="dot" :class="dirty ? 'warn' : 'ok'"></i>
           {{ dirty ? '有未保存的修改' : '设置已保存' }}
@@ -152,29 +165,26 @@ onMounted(load)
         <table class="data">
           <thead>
             <tr>
-              <th>模块</th>
-              <th>I²C 地址</th>
-              <th>管辖通道</th>
+              <th>通道</th>
+              <th>所属模块</th>
               <th>状态</th>
               <th style="min-width: 150px">剩余寿命</th>
               <th class="num">浪涌计数</th>
               <th style="min-width: 160px">重置计数</th>
-              <th style="min-width: 150px">告警日志触发</th>
+              <th style="min-width: 150px">告警阈值</th>
               <th style="min-width: 190px">安装位置</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="r in rows" :key="r.module_id">
-              <td><b class="ch">M{{ r.module_id }}</b></td>
-              <td class="mono">{{ r.address }}</td>
+            <tr v-for="r in visibleRows" :key="r.channel_id">
+              <td><b class="ch">{{ r.name }}</b></td>
               <td class="mono">
-                CH{{ String((r.module_id - 1) * 4 + 1).padStart(2, '0') }}–CH{{
-                  String(r.module_id * 4).padStart(2, '0')
-                }}
+                {{ r.module_address }}
+                <span class="muted"> · M{{ r.module_id }}</span>
               </td>
               <td><StatusBadge :tone="statusTone[r.status] || 'muted'" :label="r.status_label" /></td>
               <td><LifeBar :percent="r.life_percent" :threshold="r.alarm_threshold" /></td>
-              <td class="num strong">{{ r.event_count.toLocaleString() }}</td>
+              <td class="num strong">{{ r.surge_count.toLocaleString() }}</td>
               <td>
                 <select v-model="r.reset_mode" class="select sm-select">
                   <option value="Accumulate">持续累积</option>
@@ -190,7 +200,7 @@ onMounted(load)
                     min="0"
                     max="100"
                     step="1"
-                    :class="{ invalid: errors[r.module_id] }"
+                    :class="{ invalid: errors[r.channel_id] }"
                   />
                   <span>%</span>
                 </div>
@@ -201,25 +211,25 @@ onMounted(load)
                   class="input sm-input wide"
                   type="text"
                   maxlength="128"
-                  :class="{ invalid: errors[r.module_id] }"
+                  :class="{ invalid: errors[r.channel_id] }"
                 />
-                <p v-if="errors[r.module_id]" class="cell-error">{{ errors[r.module_id] }}</p>
+                <p v-if="errors[r.channel_id]" class="cell-error">{{ errors[r.channel_id] }}</p>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
       <div class="card-foot">
-        <span>剩余寿命为依据浪涌计数与额定冲击次数的风险估算，仅用于运维参考，不代表精确剩余寿命。</span>
-        <span v-if="resetCount > 0">当前 {{ resetCount }} 个模块为 Reset 模式，保存后浪涌计数将归零。</span>
+        <span>剩余寿命为依据浪涌次数与额定冲击次数的风险估算，仅用于运维参考，不代表精确剩余寿命。</span>
+        <span v-if="resetCount > 0">当前 {{ resetCount }} 路通道为 Reset 模式，保存后浪涌计数将归零。</span>
       </div>
     </section>
 
     <ConfirmDialog
       :open="confirmOpen"
       title="保存浪涌设置？"
-      message="将把 4 个防雷模块的重置方式、告警阈值与安装位置写入设备。"
-      :detail="resetCount > 0 ? `其中 ${resetCount} 个模块为 Reset 模式，保存后其浪涌计数将归零。` : ''"
+      message="将把 16 路防雷通道的重置方式、告警阈值与安装位置写入设备。"
+      :detail="resetCount > 0 ? `其中 ${resetCount} 路通道为 Reset 模式，保存后其浪涌计数将归零。` : ''"
       confirm-text="保存设置"
       tone="primary"
       :busy="saving"
@@ -235,6 +245,15 @@ onMounted(load)
 }
 .table-card {
   overflow: hidden;
+}
+.head-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.module-filter {
+  width: 120px;
 }
 .card-foot {
   display: flex;
