@@ -3,6 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import StatCard from '../components/StatCard.vue'
 import BarChart from '../components/charts/BarChart.vue'
+import LineChart from '../components/charts/LineChart.vue'
+import DonutChart from '../components/charts/DonutChart.vue'
 import api from '../mock/api'
 import { formatClock } from '../utils/format'
 
@@ -10,6 +12,30 @@ const stats = ref(null)
 const diagnostics = ref(null)
 const loading = ref(false)
 const updatedAt = ref(null)
+
+const typeColors = {
+  阈值触发: '#1d5fd6',
+  光敏变化: '#d97706',
+  通信异常: '#7c3aed',
+  模块离线: '#dc2626',
+  队列溢出: '#64748b'
+}
+
+const typeData = computed(() =>
+  (stats.value?.type_distribution || []).map((t) => ({
+    label: t.label,
+    value: t.count,
+    color: typeColors[t.label]
+  }))
+)
+
+const recentEventTotal = computed(() =>
+  typeData.value.reduce((sum, t) => sum + t.value, 0)
+)
+
+const dailyMax = computed(() =>
+  Math.max(1, ...(stats.value?.daily || []).map((d) => d.count))
+)
 
 const slotColors = ['#1d5fd6', '#0f9d8f', '#d97706', '#7c3aed']
 const slotNames = ['霍尔', '光敏', '锁存', 'I²C']
@@ -84,6 +110,39 @@ onMounted(load)
           accent="var(--warn)"
           :tone="stats.high_level_count > 0 ? 'warn' : 'ok'"
         />
+      </div>
+
+      <div class="grid cols-2 chart-row">
+        <section class="card">
+          <div class="card-head">
+            <h3 class="card-title">每日事件趋势</h3>
+            <span class="peak">峰值 {{ dailyMax }} 次</span>
+          </div>
+          <div class="card-body">
+            <LineChart
+              :data="stats.daily"
+              :height="238"
+              color="#1d5fd6"
+              unit="次"
+              caption="近 30 天 · 阈值触发（次）"
+            />
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h3 class="card-title">事件类型分布</h3>
+          </div>
+          <div class="card-body donut-body">
+            <DonutChart
+              :data="typeData"
+              :size="182"
+              center-label="近 30 天事件"
+              :center-value="recentEventTotal"
+              unit="次"
+            />
+          </div>
+        </section>
       </div>
 
       <section class="card full-row">
@@ -224,8 +283,24 @@ onMounted(load)
 .chart-row {
   margin-top: 16px;
 }
+.chart-row > .card {
+  min-width: 0;
+}
 .full-row {
   margin-top: 16px;
+}
+.peak {
+  font-size: 11px;
+  color: var(--ink-3);
+  background: var(--surface-3);
+  border-radius: 4px;
+  padding: 4px 10px;
+}
+.donut-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 274px;
 }
 .chart-legend {
   display: flex;

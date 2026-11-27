@@ -309,7 +309,7 @@ onMounted(async () => {
           <div class="card-head">
             <h3 class="card-title">健康风险摘要</h3>
             <button class="btn sm ghost" @click="router.push({ name: 'channels' })">
-              查看通道详情<AppIcon name="chevron" :size="13" />
+              查看详情<AppIcon name="chevron" :size="13" />
             </button>
           </div>
           <div class="card-body">

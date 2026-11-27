@@ -15,14 +15,12 @@ const { state: authState, logout } = useAuth()
 const { state: deviceState, startPolling, stopPolling, simulateEvent } = useDeviceStore()
 const toast = useToast()
 
+const navLinks = [
+  { name: 'overview', to: '/', label: '首页', icon: 'home' },
+  { name: 'channels', to: '/channels', label: '设备状态', icon: 'channels' }
+]
+
 const navGroups = [
-  {
-    title: '设备状态',
-    icon: 'channels',
-    items: [
-      { name: 'channels', to: '/channels', label: '通道状态' }
-    ]
-  },
   {
     title: '数据记录',
     icon: 'database',
@@ -37,16 +35,9 @@ const navGroups = [
     items: [
       { name: 'system-overview', to: '/system/overview', label: '系统总览' },
       { name: 'system', to: '/system', label: '系统设置' },
+      { name: 'surge-settings', to: '/surge-settings', label: '浪涌设置' },
       { name: 'system-network', to: '/system/network', label: '网络管理' },
-      { name: 'diagnostics', to: '/diagnostics', label: '系统通知' },
-      { name: 'surge-settings', to: '/surge-settings', label: '浪涌设置' }
-    ]
-  },
-  {
-    title: '运维管理',
-    icon: 'maintenance',
-    items: [
-      { name: 'maintenance', to: '/maintenance', label: '维护' }
+      { name: 'diagnostics', to: '/diagnostics', label: '系统通知' }
     ]
   }
 ]
@@ -226,9 +217,15 @@ onBeforeUnmount(() => {
 
     <aside class="sidebar">
       <nav class="nav">
-        <RouterLink to="/" class="nav-home" :class="{ active: route.name === 'overview' }">
-          <AppIcon name="home" :size="17" class="nav-parent-icon" />
-          <span class="nav-parent-label">首页</span>
+        <RouterLink
+          v-for="link in navLinks"
+          :key="link.name"
+          :to="link.to"
+          class="nav-home"
+          :class="{ active: route.name === link.name }"
+        >
+          <AppIcon :name="link.icon" :size="17" class="nav-parent-icon" />
+          <span class="nav-parent-label">{{ link.label }}</span>
         </RouterLink>
 
         <div v-for="group in navGroups" :key="group.title" class="nav-group">

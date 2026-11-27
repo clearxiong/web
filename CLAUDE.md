@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 项目定位
 
-纯前端 Mock 演示，无后端、无测试、无 Lint。单套产品界面：**Procet 16 通道智能防雷监测终端**（`/`，8 个页面），Vite + Vue 3。
+纯前端 Mock 演示，无后端、无测试、无 Lint。单套产品界面：**Procet 16 通道智能防雷监测终端**（`/`，9 个页面），Vite + Vue 3。
 
 最终页面运行在 ESP32 的本地 Web 服务上，固件存储空间紧张：不要引入第三方 UI / 图表库，避免新增图片与大型字体，优先复用现有手写 SVG 与 CSS。
 
@@ -61,7 +61,7 @@ npm run preview
 
 - `src/router/index.js`：hash 模式；登录守卫校验 `auth` 登录态；`afterEach` 设置 `document.title`
 - `src/layouts/AppShell.vue`：白色顶栏 + 深色两级菜单侧栏 + 300s 自动登出，自带移动端抽屉
-- 导航为「一级直达页（首页）+ 一级分组 → 二级页面」：首页在 `AppShell.vue` 中单独渲染，分组菜单在 `navGroups` 中声明；新增页面时同时补 `meta.title` 与 `navGroups` 条目
+- 导航为「一级直达页（首页、设备状态）+ 一级分组 → 二级页面」：直达页在 `AppShell.vue` 的 `navLinks` 中声明，分组菜单在 `navGroups` 中声明；新增页面时同时补 `meta.title` 与对应条目
 
 ### 样式与组件
 

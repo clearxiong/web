@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import StatCard from '../components/StatCard.vue'
 import StatusBadge from '../components/StatusBadge.vue'
@@ -8,7 +8,6 @@ import ConfirmDialog from '../components/ConfirmDialog.vue'
 import EmptyState from '../components/EmptyState.vue'
 import api from '../mock/api'
 import { useToast } from '../stores/toast'
-import { formatTemp, timeAgo } from '../utils/format'
 
 const toast = useToast()
 
@@ -26,11 +25,6 @@ const clearing = ref(false)
 
 let timer = null
 
-const temp = computed(() =>
-  diag.value ? formatTemp(diag.value.system.temperature_c, diag.value.system.temp_unit) : '—'
-)
-
-const storageTone = (percent) => (percent >= 80 ? 'danger' : percent >= 60 ? 'warn' : 'ok')
 const levelTone = { INFO: 'info', WARN: 'warn', ERROR: 'danger' }
 
 async function loadDiagnostics() {
@@ -141,105 +135,6 @@ onBeforeUnmount(() => {
         />
       </div>
 
-      <section class="card rows-card">
-        <div class="card-head">
-          <h3 class="card-title">STM32 模块通信状态</h3>
-          <span class="muted" style="font-size: 12px">最近通信自动刷新</span>
-        </div>
-        <div class="table-wrap">
-          <table class="data">
-            <thead>
-              <tr>
-                <th>模块</th>
-                <th>地址</th>
-                <th>状态</th>
-                <th style="min-width: 110px">剩余寿命</th>
-                <th>固件</th>
-                <th class="num">心跳</th>
-                <th class="num">I²C 错误</th>
-                <th class="num">CRC 错误</th>
-                <th class="num">重启</th>
-                <th style="min-width: 150px">事件队列</th>
-                <th class="num">溢出</th>
-                <th>最近通信</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="m in diag.modules" :key="m.module_id">
-                <td><b class="mod-name">M{{ m.module_id }}</b></td>
-                <td class="mono">{{ m.address }}</td>
-                <td><StatusBadge :tone="m.online ? 'ok' : 'muted'" :label="m.online ? '在线' : '离线'" live /></td>
-                <td>
-                  <span class="mono" :class="{ alert: m.life_percent < m.alarm_threshold }">{{ Math.round(m.life_percent) }}%</span>
-                </td>
-                <td class="mono">{{ m.firmware }}</td>
-                <td class="num">{{ m.heartbeat_counter.toLocaleString() }}</td>
-                <td class="num" :class="{ alert: m.communication_error_count > 20 }">{{ m.communication_error_count }}</td>
-                <td class="num" :class="{ alert: m.crc_error_count > 5 }">{{ m.crc_error_count }}</td>
-                <td class="num">{{ m.restart_count }}</td>
-                <td>
-                  <div class="queue-cell">
-                    <div class="progress" :class="m.queue_used > m.queue_capacity * 0.7 ? 'warn' : 'ok'">
-                      <span :style="{ width: (m.queue_used / m.queue_capacity) * 100 + '%' }"></span>
-                    </div>
-                    <span class="mono">{{ m.queue_used }}/{{ m.queue_capacity }}</span>
-                  </div>
-                </td>
-                <td class="num" :class="{ alert: m.event_overflow_count > 0 }">{{ m.event_overflow_count }}</td>
-                <td class="nowrap">{{ timeAgo(m.last_communication_time) }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <div class="grid cols-2 mid-grid">
-        <section class="card">
-          <div class="card-head">
-            <h3 class="card-title">存储使用情况</h3>
-            <AppIcon name="database" :size="18" style="color: var(--ink-3)" />
-          </div>
-          <div class="card-body">
-            <ul class="storage-list">
-              <li v-for="s in diag.storage" :key="s.name">
-                <div class="storage-top">
-                  <span>{{ s.name }}</span>
-                  <b class="mono">{{ s.used }} / {{ s.total }} {{ s.unit }} · {{ s.percent }}%</b>
-                </div>
-                <div class="progress" :class="storageTone(s.percent)">
-                  <span :style="{ width: s.percent + '%' }"></span>
-                </div>
-              </li>
-            </ul>
-            <div class="storage-note">
-              <AppIcon name="info" :size="15" />
-              <span>存储空间不足时产生告警，不会静默删除未上报事件。</span>
-            </div>
-          </div>
-        </section>
-
-        <section class="card">
-          <div class="card-head">
-            <h3 class="card-title">网络与主控</h3>
-            <StatusBadge tone="ok" label="网络已连接" live />
-          </div>
-          <div class="card-body">
-            <dl class="sys-list">
-              <div><dt>链路速率</dt><dd>{{ diag.network.link }}</dd></div>
-              <div><dt>IP 地址</dt><dd class="mono">{{ diag.network.ip }}</dd></div>
-              <div><dt>MAC 地址</dt><dd class="mono">{{ diag.network.mac }}</dd></div>
-              <div><dt>DHCP</dt><dd>{{ diag.network.dhcp ? '已启用' : '手动配置' }}</dd></div>
-              <div><dt>固件版本</dt><dd class="mono">{{ diag.system.firmware }}</dd></div>
-              <div><dt>运行时间</dt><dd>{{ diag.system.uptime_text }}</dd></div>
-              <div><dt>Boot ID</dt><dd class="mono">#{{ diag.system.boot_id }}</dd></div>
-              <div><dt>环境温度</dt><dd>{{ temp }}</dd></div>
-              <div><dt>I²C 速率</dt><dd>{{ diag.system.i2c_speed }}</dd></div>
-              <div><dt>已存事件</dt><dd class="mono">{{ diag.event_total_stored }} 条</dd></div>
-            </dl>
-          </div>
-        </section>
-      </div>
-
       <section class="card log-card">
         <div class="card-head">
           <h3 class="card-title">系统日志（Syslog）</h3>
@@ -314,108 +209,6 @@ onBeforeUnmount(() => {
     transform: rotate(360deg);
   }
 }
-.rows-card {
-  margin-top: 16px;
-  overflow: hidden;
-}
-.mid-grid {
-  margin-top: 16px;
-}
-.mod-name {
-  font-weight: 600;
-  color: var(--ink);
-}
-th.num,
-td.num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.alert {
-  color: var(--danger);
-  font-weight: 700;
-}
-.queue-cell {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.queue-cell .progress {
-  flex: 1;
-  height: 5px;
-  min-width: 60px;
-}
-.queue-cell span {
-  font-size: 10.5px;
-  color: var(--ink-3);
-  white-space: nowrap;
-}
-
-.storage-list {
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-}
-.storage-list li {
-  position: relative;
-}
-.storage-top {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 6px;
-  font-size: 12px;
-  color: var(--ink-2);
-}
-.storage-top b {
-  font-size: 11px;
-  color: var(--ink-3);
-}
-.storage-note {
-  display: flex;
-  gap: 8px;
-  margin-top: 16px;
-  padding: 10px 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  font-size: 11.5px;
-  color: var(--ink-3);
-  line-height: 1.6;
-}
-.storage-note svg {
-  flex: none;
-  color: var(--brand);
-}
-
-.sys-list {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 20px;
-  margin: 0;
-}
-.sys-list div {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 9px 0;
-  border-bottom: 1px dashed var(--line);
-}
-.sys-list dt {
-  font-size: 12px;
-  color: var(--ink-3);
-  flex: none;
-}
-.sys-list dd {
-  margin: 0;
-  font-size: 12.5px;
-  font-weight: 600;
-  text-align: right;
-  color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .log-card {
   margin-top: 16px;
   overflow: hidden;
@@ -428,11 +221,5 @@ td.num {
 .log-table td.log-msg {
   color: var(--ink-2);
   min-width: 320px;
-}
-
-@media (max-width: 1100px) {
-  .sys-list {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

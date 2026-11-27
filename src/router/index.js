@@ -12,7 +12,6 @@ import SystemView from '../views/SystemView.vue'
 import SystemOverviewView from '../views/SystemOverviewView.vue'
 import NetworkView from '../views/NetworkView.vue'
 import DiagnosticsView from '../views/DiagnosticsView.vue'
-import MaintenanceView from '../views/MaintenanceView.vue'
 
 const routes = [
   {
@@ -26,7 +25,7 @@ const routes = [
     component: AppShell,
     children: [
       { path: '', name: 'overview', component: OverviewView, meta: { title: '首页' } },
-      { path: 'channels', name: 'channels', component: ChannelsView, meta: { title: '通道状态' } },
+      { path: 'channels', name: 'channels', component: ChannelsView, meta: { title: '设备状态' } },
       { path: 'events', name: 'events', component: EventsView, meta: { title: '事件记录' } },
       { path: 'stats', name: 'stats', component: StatsView, meta: { title: '统计分析' } },
       {
@@ -53,12 +52,6 @@ const routes = [
         name: 'diagnostics',
         component: DiagnosticsView,
         meta: { title: '系统通知' }
-      },
-      {
-        path: 'maintenance',
-        name: 'maintenance',
-        component: MaintenanceView,
-        meta: { title: '维护' }
       }
     ]
   },

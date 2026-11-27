@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import LifeBar from '../components/LifeBar.vue'
 import StatusBadge from '../components/StatusBadge.vue'
+import StatCard from '../components/StatCard.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import api from '../mock/api'
 import { useToast } from '../stores/toast'
@@ -126,18 +127,16 @@ onMounted(load)
     </div>
 
     <div class="grid cols-3 summary">
-      <div class="sum-card">
-        <span class="sum-label">平均剩余寿命</span>
-        <b>{{ avgLife }}<small>%</small></b>
-      </div>
-      <div class="sum-card">
-        <span class="sum-label">低于告警阈值</span>
-        <b class="warn">{{ belowThreshold }}<small>个</small></b>
-      </div>
-      <div class="sum-card">
-        <span class="sum-label">归零计数模式</span>
-        <b>{{ resetCount }}<small>个</small></b>
-      </div>
+      <StatCard label="平均剩余寿命" :value="avgLife" unit="%" icon="gauge" accent="var(--brand)" />
+      <StatCard
+        label="低于告警阈值"
+        :value="belowThreshold"
+        unit="个"
+        icon="alert"
+        accent="var(--warn)"
+        :tone="belowThreshold > 0 ? 'warn' : 'ok'"
+      />
+      <StatCard label="归零计数模式" :value="resetCount" unit="个" icon="refresh" accent="#7c3aed" />
     </div>
 
     <section class="card table-card">
@@ -210,11 +209,11 @@ onMounted(load)
           </tbody>
         </table>
       </div>
+      <div class="card-foot">
+        <span>剩余寿命为依据浪涌计数与额定冲击次数的风险估算，仅用于运维参考，不代表精确剩余寿命。</span>
+        <span v-if="resetCount > 0">当前 {{ resetCount }} 个模块为 Reset 模式，保存后浪涌计数将归零。</span>
+      </div>
     </section>
-
-    <p class="disclaimer">
-      剩余寿命为依据浪涌计数与额定冲击次数的风险估算，仅用于运维参考，不代表精确剩余寿命。
-    </p>
 
     <ConfirmDialog
       :open="confirmOpen"
@@ -234,36 +233,19 @@ onMounted(load)
 .summary {
   margin-bottom: 16px;
 }
-.sum-card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  padding: 16px 18px;
-  box-shadow: var(--shadow-sm);
-}
-.sum-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-3);
-}
-.sum-card b {
-  display: block;
-  font-size: 28px;
-  font-weight: 700;
-  margin-top: 6px;
-  font-variant-numeric: tabular-nums;
-}
-.sum-card b.warn {
-  color: var(--warn);
-}
-.sum-card b small {
-  font-size: 13px;
-  color: var(--ink-3);
-  font-weight: 600;
-  margin-left: 3px;
-}
 .table-card {
   overflow: hidden;
+}
+.card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 11px 18px;
+  border-top: 1px solid var(--line);
+  font-size: 11.5px;
+  color: var(--ink-3);
+  flex-wrap: wrap;
 }
 .ch {
   color: var(--ink);
@@ -309,11 +291,5 @@ onMounted(load)
 .dirty-flag.on {
   color: var(--warn);
   font-weight: 600;
-}
-.disclaimer {
-  margin-top: 16px;
-  font-size: 11px;
-  line-height: 1.7;
-  color: var(--ink-3);
 }
 </style>
