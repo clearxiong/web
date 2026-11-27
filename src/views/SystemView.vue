@@ -508,28 +508,25 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="page settings-page">
-    <div class="page-head tabs-head">
-      <div class="tabs" role="tablist">
-        <button
-          v-for="t in tabs"
-          :key="t.key"
-          class="tab"
-          :class="{ active: tab === t.key }"
-          role="tab"
-          :aria-selected="tab === t.key"
-          @click="tab = t.key"
-        >
-          {{ t.label }}
-        </button>
-      </div>
+    <div class="settings-tabs" role="tablist">
+      <button
+        v-for="t in tabs"
+        :key="t.key"
+        class="tab"
+        :class="{ active: tab === t.key }"
+        role="tab"
+        :aria-selected="tab === t.key"
+        @click="tab = t.key"
+      >
+        {{ t.label }}
+      </button>
     </div>
 
-    <div v-if="!form" class="card"><div class="empty">正在读取设备配置…</div></div>
+    <div v-if="!form" class="settings-body"><div class="empty">正在读取设备配置…</div></div>
 
     <template v-else>
-      <section v-if="tab === 'config'" class="card">
-        <div class="card-body">
-          <div class="form-rows">
+      <div v-if="tab === 'config'" class="settings-body">
+        <div class="form-rows">
             <div class="form-row">
               <label class="row-label"><i>*</i>系统名称</label>
               <div class="row-control">
@@ -643,19 +640,12 @@ onBeforeUnmount(() => {
           <p class="hint" style="margin-top: 12px">
             事件上报采用至少一次投递，接收端需按唯一事件 ID 去重。上报成功确认前不会删除本地事件。
           </p>
-
-          <div class="form-actions">
-            <button class="btn" :disabled="!dirty || saving" @click="load">撤销修改</button>
-            <button class="btn primary" :disabled="!dirty || saving" @click="askSave">
-              <AppIcon name="save" :size="15" />
-              保存配置
-            </button>
+          <div class="settings-actions">
+            <button class="btn primary" :disabled="!dirty || saving" @click="askSave">保存</button>
           </div>
         </div>
-      </section>
 
-      <section v-else-if="tab === 'time'" class="card">
-        <div class="card-body">
+        <div v-else-if="tab === 'time'" class="settings-body">
           <div class="form-rows">
             <div class="form-row">
               <label class="row-label"><i>*</i>本地时间</label>
@@ -711,19 +701,12 @@ onBeforeUnmount(() => {
               </div>
             </div>
           </div>
-
-          <div class="form-actions">
-            <button class="btn" :disabled="!dirty || saving" @click="load">撤销修改</button>
-            <button class="btn primary" :disabled="!dirty || saving" @click="askSave">
-              <AppIcon name="save" :size="15" />
-              保存配置
-            </button>
+          <div class="settings-actions">
+            <button class="btn primary" :disabled="!dirty || saving" @click="askSave">保存</button>
           </div>
         </div>
-      </section>
 
-      <section v-else-if="tab === 'password'" class="card">
-        <div class="card-body">
+        <div v-else-if="tab === 'password'" class="settings-body">
           <div class="form-rows">
             <div class="form-row">
               <label class="row-label"><i>*</i>原密码</label>
@@ -784,16 +767,12 @@ onBeforeUnmount(() => {
               </div>
             </div>
           </div>
-
-          <div class="form-actions">
+          <div class="settings-actions">
             <button class="btn primary" :disabled="!dirty || saving" @click="askSave">保存</button>
           </div>
         </div>
-      </section>
 
-      <div v-else class="actions-panel">
-        <section class="card">
-          <div class="card-body">
+        <div v-else class="settings-body actions-panel">
             <div class="action-row">
               <button class="btn primary action-btn" :disabled="exporting || busy" @click="exportConfig">
                 <AppIcon name="download" :size="15" />
@@ -834,8 +813,6 @@ onBeforeUnmount(() => {
               </div>
               <div class="progress"><span :style="{ width: upgradeProgress + '%' }"></span></div>
             </div>
-          </div>
-        </section>
 
         <Modal
           :open="moduleUpgradeOpen"
@@ -973,24 +950,17 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.settings-page .tabs-head {
-  align-items: center;
-  padding-bottom: 0;
-  margin-bottom: 24px;
-}
-.settings-page > .card {
-  max-width: 1100px;
-}
-.tabs {
+.settings-tabs {
   display: flex;
   gap: 2px;
-  margin-bottom: -1px;
+  border-bottom: 1px solid var(--line);
 }
 .tab {
-  height: 40px;
+  height: 48px;
   padding: 0 20px;
   border: none;
   border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
   background: transparent;
   color: var(--ink-2);
   font-size: 13.5px;
@@ -1005,6 +975,14 @@ onBeforeUnmount(() => {
   border-bottom-color: var(--brand);
   font-weight: 600;
 }
+.settings-body {
+  padding: 26px 0 0;
+}
+.settings-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 26px;
+}
 
 .form-rows {
   display: flex;
@@ -1013,12 +991,9 @@ onBeforeUnmount(() => {
 }
 .form-row {
   display: grid;
-  grid-template-columns: 160px minmax(0, 360px);
+  grid-template-columns: 116px minmax(0, 360px);
   align-items: center;
-  gap: 16px;
-}
-.form-row.align-top {
-  align-items: start;
+  gap: 12px;
 }
 .row-label {
   text-align: right;
@@ -1117,11 +1092,6 @@ onBeforeUnmount(() => {
 }
 .conn-state span {
   font-size: 11px;
-}
-.form-actions {
-  display: flex;
-  gap: 10px;
-  margin-top: 22px;
 }
 
 .action-row {
