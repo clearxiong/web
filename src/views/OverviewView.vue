@@ -9,7 +9,6 @@ import LineChart from '../components/charts/LineChart.vue'
 import DonutChart from '../components/charts/DonutChart.vue'
 import { useDeviceStore } from '../stores/device'
 import api from '../mock/api'
-import { timeAgo } from '../utils/format'
 
 const router = useRouter()
 const { state, refresh } = useDeviceStore()
@@ -30,7 +29,6 @@ const levelText = { INFO: '通知', WARN: '警告', ERROR: '错误' }
 
 const device = computed(() => state.device)
 const channels = computed(() => state.channels)
-const modules = computed(() => state.modules)
 
 const health = computed(() => {
   const list = channels.value
@@ -44,20 +42,6 @@ const health = computed(() => {
 })
 
 const healthTotal = computed(() => Math.max(1, channels.value.length))
-
-const statusCounts = computed(() => {
-  const counts = { NORMAL: 0, ALARM: 0, FAIL: 0, OFFLINE: 0, UNKNOWN: 0 }
-  for (const c of channels.value) counts[c.status] = (counts[c.status] || 0) + 1
-  return counts
-})
-
-const channelStatus = [
-  { key: 'NORMAL', label: '正常', tone: 'ok' },
-  { key: 'ALARM', label: '告警', tone: 'warn' },
-  { key: 'FAIL', label: '通道异常', tone: 'danger' },
-  { key: 'OFFLINE', label: '模块离线', tone: '' },
-  { key: 'UNKNOWN', label: '未知', tone: 'info' }
-]
 
 const typeColors = {
   浪涌触发: '#1d5fd6',
@@ -79,8 +63,8 @@ const recentEventTotal = computed(() =>
   typeData.value.reduce((sum, t) => sum + t.value, 0)
 )
 
-const dailyMax = computed(() =>
-  Math.max(1, ...(stats.value?.daily || []).map((d) => d.count))
+const trendMax = computed(() =>
+  Math.max(1, ...(stats.value?.monthly || []).map((d) => d.count))
 )
 
 async function loadSyslog() {
@@ -99,12 +83,12 @@ function setLogLevel(value) {
   loadSyslog()
 }
 
-function commAgo(m) {
-  return timeAgo(m.last_communication_time).replace('前', '')
-}
-
 function goEvents() {
   router.push({ name: 'events' })
+}
+
+function goStats() {
+  router.push({ name: 'stats' })
 }
 
 const levelTone = { 1: 'muted', 2: 'warn', 3: 'danger' }
@@ -167,54 +151,24 @@ onMounted(async () => {
         />
       </div>
 
-      <section class="card modules-card">
-        <div class="card-head">
-          <h3 class="card-title">采集模块状态</h3>
-          <span class="muted" style="font-size: 12px">0x20 – 0x23</span>
-        </div>
-        <div class="card-body module-grid">
-          <div v-for="m in modules" :key="m.module_id" class="module-card">
-            <div class="module-head">
-              <span class="mod-id">M{{ m.module_id }}</span>
-              <b>模块 {{ m.module_id }}</b>
-              <span class="mod-state" :class="{ off: !m.online }">
-                <i class="dot" :class="m.online ? 'ok' : 'danger'"></i>
-                {{ m.online ? '在线' : '离线' }}
-              </span>
-            </div>
-            <div class="module-fields">
-              <div>
-                <span>最近通信</span>
-                <b>{{ commAgo(m) }}</b>
-              </div>
-              <div>
-                <span>固件版本</span>
-                <b class="mono">{{ m.firmware }}</b>
-              </div>
-              <div>
-                <span>事件队列</span>
-                <b class="mono" :class="{ warn: m.queue_used > m.queue_capacity * 0.7 }">
-                  {{ m.queue_used }}/{{ m.queue_capacity }}
-                </b>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
       <div v-if="stats" class="grid cols-2 chart-row">
         <section class="card">
           <div class="card-head">
-            <h3 class="card-title">每日事件趋势</h3>
-            <span class="peak">峰值 {{ dailyMax }} 次</span>
+            <h3 class="card-title">事件趋势</h3>
+            <div class="head-tools">
+              <span class="peak">峰值 {{ trendMax }} 次</span>
+              <button class="btn sm ghost" @click="goEvents">
+                查看详情<AppIcon name="chevron" :size="13" />
+              </button>
+            </div>
           </div>
           <div class="card-body">
             <LineChart
-              :data="stats.daily"
+              :data="stats.monthly"
               :height="238"
               color="#1d5fd6"
               unit="次"
-              caption="近 30 天 · 浪涌触发（次）"
+              caption="近 12 个月 · 浪涌触发（次）"
             />
           </div>
         </section>
@@ -222,12 +176,15 @@ onMounted(async () => {
         <section class="card">
           <div class="card-head">
             <h3 class="card-title">事件类型分布</h3>
+            <button class="btn sm ghost" @click="goStats">
+              查看详情<AppIcon name="chevron" :size="13" />
+            </button>
           </div>
           <div class="card-body donut-body">
             <DonutChart
               :data="typeData"
               :size="182"
-              center-label="近 30 天事件"
+              center-label="近 12 个月事件"
               :center-value="recentEventTotal"
               unit="次"
             />
@@ -238,31 +195,13 @@ onMounted(async () => {
       <div class="bottom-cards">
         <section class="card">
           <div class="card-head">
-            <h3 class="card-title">接口通道</h3>
-            <button class="btn sm ghost" @click="router.push({ name: 'channels' })">
-              全部通道<AppIcon name="chevron" :size="13" />
-            </button>
-          </div>
-          <div class="card-body">
-            <ul class="cs-list">
-              <li v-for="item in channelStatus" :key="item.key">
-                <i class="dot" :class="item.tone"></i>
-                <span class="cs-label">{{ item.label }}</span>
-                <b class="cs-count">{{ statusCounts[item.key] }}</b>
-              </li>
-            </ul>
-          </div>
-        </section>
-
-        <section class="card">
-          <div class="card-head">
             <h3 class="card-title">最近事件</h3>
             <button class="btn sm ghost" @click="goEvents">全部事件<AppIcon name="chevron" :size="13" /></button>
           </div>
           <div class="card-body flush">
             <ul v-if="recentEvents.length" class="recent-list">
               <li v-for="ev in recentEvents" :key="ev.event_id">
-                <span class="ev-time mono">{{ ev.time_text }}</span>
+                <span class="ev-time mono">{{ ev.time_text.slice(5) }}</span>
                 <span class="ev-ch">{{ ev.channel_name }}</span>
                 <span class="ev-type">{{ ev.type_label }}</span>
                 <StatusBadge :tone="levelTone[ev.event_level]" :label="ev.level_label" plain />
@@ -355,9 +294,6 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.modules-card {
-  margin-top: 16px;
-}
 .chart-row {
   margin-top: 16px;
 }
@@ -371,6 +307,11 @@ onMounted(async () => {
   border-radius: 4px;
   padding: 4px 10px;
 }
+.head-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 .donut-body {
   display: flex;
   align-items: center;
@@ -379,97 +320,18 @@ onMounted(async () => {
 }
 .bottom-cards {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   margin-top: 20px;
 }
 
 /* Module grid */
-.module-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: 1fr;
-  gap: 16px 20px;
-}
-.module-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 12px 14px;
-  min-width: 0;
-}
-.module-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.module-head b {
-  font-size: 13px;
-  color: var(--ink);
-}
-.mod-id {
-  width: 28px;
-  height: 28px;
-  border-radius: 4px;
-  display: grid;
-  place-items: center;
-  background: var(--surface-3);
-  color: var(--ink-2);
-  font-weight: 700;
-  font-size: 12px;
-  flex: none;
-}
-.mod-state {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--ink-3);
-  white-space: nowrap;
-}
-.mod-state.off {
-  color: var(--danger);
-  font-weight: 600;
-}
-.module-fields {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px 12px;
-}
-.module-fields > div {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-.module-fields span {
-  font-size: 11.5px;
-  color: var(--ink-3);
-}
-.module-fields b {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.module-fields b.danger {
-  color: var(--danger);
-}
-.module-fields b.warn {
-  color: var(--warn);
-}
 
 /* Recent events */
 .recent-list li {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   padding: 11px 20px;
   border-bottom: 1px solid var(--line);
   font-size: 12.5px;
@@ -572,34 +434,6 @@ onMounted(async () => {
   color: var(--ink-3);
 }
 
-/* Channel summary */
-.cs-list li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 47px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
-  font-size: 12.5px;
-}
-.cs-list li:last-child {
-  border-bottom: none;
-}
-.cs-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--ink-2);
-}
-.cs-count {
-  flex: none;
-  font-size: 13px;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
 /* Health */
 .health-bar {
   display: flex;
@@ -673,29 +507,21 @@ onMounted(async () => {
   margin-top: 6px;
 }
 
-@media (max-width: 1500px) {
+@media (max-width: 1180px) {
   .bottom-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-@media (max-width: 1100px) {
-  .bottom-cards {
-    grid-template-columns: 1fr;
+  .bottom-cards > section:last-child {
+    grid-column: 1 / -1;
   }
 }
 @media (max-width: 900px) {
   .bottom-cards {
+    grid-template-columns: 1fr;
     margin-top: 16px;
   }
-}
-@media (min-width: 1200px) {
-  .module-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-@media (max-width: 640px) {
-  .module-grid {
-    grid-template-columns: 1fr;
+  .bottom-cards > section:last-child {
+    grid-column: auto;
   }
 }
 </style>

@@ -134,7 +134,7 @@ onMounted(load)
             <DonutChart
               :data="typeData"
               :size="182"
-              center-label="近 30 天事件"
+              center-label="近 12 个月事件"
               :center-value="recentEventTotal"
               unit="次"
             />

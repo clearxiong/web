@@ -6,76 +6,229 @@ import StatusBadge from '../components/StatusBadge.vue'
 import PaginationBar from '../components/PaginationBar.vue'
 import EmptyState from '../components/EmptyState.vue'
 import Modal from '../components/Modal.vue'
+import BarChart from '../components/charts/BarChart.vue'
 import api from '../mock/api'
 import { useToast } from '../stores/toast'
-import { downloadFile, toCsv } from '../utils/format'
+import { downloadFile, formatDate, toCsv } from '../utils/format'
 
 const route = useRoute()
 const toast = useToast()
 const { EVENT_TYPES, EVENT_LEVELS } = api.meta
 
+const HOUR = 3600 * 1000
+const DAY = 24 * HOUR
+const pad2 = (n) => String(n).padStart(2, '0')
+
+const unitOptions = [
+  { value: 'hour', label: '按小时' },
+  { value: 'day', label: '按天' },
+  { value: 'month', label: '按月' }
+]
+const unitText = { hour: '小时', day: '天', month: '月' }
+const unitLimit = {
+  hour: { size: 24, hint: '按小时统计最多查询 24 小时' },
+  day: { size: 31, hint: '按天统计最多查询 31 天' },
+  month: { size: 12, hint: '按月统计最多查询 12 个月' }
+}
+
 const filters = reactive({
-  start: '',
-  end: '',
+  keyword: '',
   channel_id: '',
-  module_id: '',
   event_type: '',
   event_level: ''
 })
 
-const page = ref(1)
-const pageSize = 10
-const total = ref(0)
-const pageCount = ref(1)
-const items = ref([])
+const unit = ref('month')
+const startAt = ref('')
+const endAt = ref('')
+const applied = reactive({ unit: 'month', start: '', end: '' })
+
+const events = ref([])
 const loading = ref(false)
 const exporting = ref(false)
+const page = ref(1)
+const pageSize = 10
 const selected = ref(null)
 
 const levelTone = { 1: 'muted', 2: 'warn', 3: 'danger' }
 const typeEntries = Object.values(EVENT_TYPES)
 
-const hasFilters = computed(() =>
-  Object.values(filters).some((v) => v !== '')
-)
+function inputValue(date, withTime) {
+  const base = `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
+  return withTime ? `${base}T${pad2(date.getHours())}:00` : base
+}
 
-async function load() {
+function defaultRange(u) {
+  const now = new Date()
+  if (u === 'hour') {
+    return [inputValue(new Date(now.getTime() - 23 * HOUR), true), inputValue(now, true)]
+  }
+  if (u === 'month') {
+    return [inputValue(new Date(now.getFullYear(), now.getMonth() - 11, 1)), inputValue(now)]
+  }
+  return [inputValue(new Date(now.getTime() - 29 * DAY)), inputValue(now)]
+}
+
+function setDefaultRange() {
+  const [s, e] = defaultRange(unit.value)
+  startAt.value = s
+  endAt.value = e
+}
+
+function startMs(u, value) {
+  return new Date(u === 'hour' ? value : `${value}T00:00:00`).getTime()
+}
+
+function endMs(u, value) {
+  if (u === 'hour') return new Date(value).getTime() + HOUR - 1000
+  return new Date(`${value}T23:59:59`).getTime()
+}
+
+function withinLimit() {
+  const s = startMs(unit.value, startAt.value)
+  const e = endMs(unit.value, endAt.value)
+  if (!Number.isFinite(s) || !Number.isFinite(e) || s > e) {
+    toast.warn('请选择有效的时间范围')
+    return false
+  }
+  const limit = unitLimit[unit.value]
+  const span =
+    unit.value === 'hour' ? (e - s) / HOUR : unit.value === 'day' ? (e - s) / DAY : 0
+  if (unit.value === 'month') {
+    const a = new Date(s)
+    const b = new Date(e)
+    const months = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth()) + 1
+    if (months > limit.size) {
+      toast.warn(limit.hint)
+      return false
+    }
+    return true
+  }
+  if (span > limit.size) {
+    toast.warn(limit.hint)
+    return false
+  }
+  return true
+}
+
+async function search() {
+  if (!startAt.value || !endAt.value) setDefaultRange()
+  if (!withinLimit()) return
+  applied.unit = unit.value
+  applied.start = startAt.value
+  applied.end = endAt.value
   loading.value = true
   try {
     const res = await api.getEvents({
-      page: page.value,
-      page_size: pageSize,
-      ...filters
+      page: 1,
+      page_size: 5000,
+      keyword: filters.keyword.trim(),
+      channel_id: filters.channel_id,
+      event_type: filters.event_type,
+      event_level: filters.event_level,
+      start: new Date(startMs(applied.unit, applied.start)).toISOString(),
+      end: new Date(endMs(applied.unit, applied.end)).toISOString()
     })
-    items.value = res.items
-    total.value = res.total
-    pageCount.value = res.page_count
+    events.value = res.items
+    page.value = 1
   } finally {
     loading.value = false
   }
 }
 
-function onFilterChange() {
-  page.value = 1
-  load()
+function onUnitChange() {
+  setDefaultRange()
+  search()
 }
 
 function onReset() {
   Object.keys(filters).forEach((k) => (filters[k] = ''))
-  page.value = 1
-  load()
+  unit.value = 'month'
+  setDefaultRange()
+  search()
 }
 
 function setPage(p) {
   page.value = p
-  load()
 }
 
+function bucketKey(ms, u) {
+  const d = new Date(ms)
+  if (u === 'hour') return `${formatDate(d)} ${pad2(d.getHours())}`
+  if (u === 'month') return formatDate(d).slice(0, 7)
+  return formatDate(d)
+}
+
+const buckets = computed(() => {
+  const u = applied.unit
+  const s = startMs(u, applied.start)
+  const e = endMs(u, applied.end)
+  if (!Number.isFinite(s) || !Number.isFinite(e) || s > e) return []
+  const out = []
+  if (u === 'hour') {
+    const from = new Date(s)
+    from.setMinutes(0, 0, 0)
+    for (let t = from.getTime(); t <= e; t += HOUR) {
+      const d = new Date(t)
+      out.push({ key: bucketKey(t, u), label: `${pad2(d.getHours())}:00` })
+    }
+  } else if (u === 'day') {
+    const from = new Date(s)
+    from.setHours(0, 0, 0, 0)
+    for (let t = from.getTime(); t <= e; t += DAY) {
+      const d = new Date(t)
+      out.push({
+        key: bucketKey(t, u),
+        label: `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+      })
+    }
+  } else {
+    const from = new Date(s)
+    const cur = new Date(from.getFullYear(), from.getMonth(), 1)
+    while (cur.getTime() <= e) {
+      out.push({
+        key: `${cur.getFullYear()}-${pad2(cur.getMonth() + 1)}`,
+        label: `${cur.getMonth() + 1}月`
+      })
+      cur.setMonth(cur.getMonth() + 1)
+    }
+  }
+  return out
+})
+
+const trend = computed(() => {
+  const list = buckets.value
+  if (!list.length) return []
+  const index = new Map(list.map((b, i) => [b.key, i]))
+  const counts = new Array(list.length).fill(0)
+  for (const ev of events.value) {
+    const i = index.get(bucketKey(ev.timestamp_ms, applied.unit))
+    if (i != null) counts[i] += 1
+  }
+  return list.map((b, i) => ({ label: b.label, value: counts[i] }))
+})
+
+const trendPeak = computed(() => Math.max(0, ...trend.value.map((d) => d.value)))
+const trendCaption = computed(
+  () =>
+    `按${unitText[applied.unit]}统计 · ${applied.start.replace('T', ' ')} ~ ${applied.end.replace('T', ' ')}`
+)
+
+const total = computed(() => events.value.length)
+const highCount = computed(() => events.value.filter((ev) => ev.event_level >= 2).length)
+const pageCount = computed(() => Math.max(1, Math.ceil(events.value.length / pageSize)))
+const rows = computed(() =>
+  events.value.slice((page.value - 1) * pageSize, page.value * pageSize)
+)
+
 async function exportCsv() {
+  if (!events.value.length) {
+    toast.warn('当前没有可导出的事件')
+    return
+  }
   exporting.value = true
   try {
-    const res = await api.getEvents({ page: 1, page_size: 5000, ...filters })
-    const csv = toCsv(res.items, [
+    const csv = toCsv(events.value, [
       { key: 'event_id_text', label: '事件ID' },
       { key: 'time_text', label: '设备时间' },
       { key: 'boot_id', label: 'Boot ID' },
@@ -88,8 +241,12 @@ async function exportCsv() {
       { key: 'uploaded', label: '已上报' },
       { key: 'event_flags', label: '事件标志' }
     ])
-    downloadFile(`surge-events-${new Date().toISOString().slice(0, 10)}.csv`, csv, 'text/csv;charset=utf-8')
-    toast.success(`已导出 ${res.items.length} 条事件记录`)
+    downloadFile(
+      `surge-events-${formatDate(new Date())}.csv`,
+      csv,
+      'text/csv;charset=utf-8'
+    )
+    toast.success(`已导出 ${events.value.length} 条事件记录`)
   } finally {
     exporting.value = false
   }
@@ -101,26 +258,21 @@ function openDetail(ev) {
 
 function applyRouteChannel() {
   const id = route.query.channel_id
-  if (id && !filters.channel_id) {
-    filters.channel_id = String(id)
-    load()
-  }
+  filters.channel_id = id ? String(id) : ''
 }
 
 watch(
   () => route.query.channel_id,
-  (id) => {
-    if (id) {
-      filters.channel_id = String(id)
-      page.value = 1
-      load()
-    }
+  () => {
+    applyRouteChannel()
+    search()
   }
 )
 
 onMounted(() => {
   applyRouteChannel()
-  load()
+  setDefaultRange()
+  search()
 })
 </script>
 
@@ -134,56 +286,104 @@ onMounted(() => {
       </button>
     </div>
 
-    <section class="card filter-card">
-      <div class="filter-grid">
+    <div class="overview">
+      <div class="ov-item">
+        <span class="ov-icon"><AppIcon name="events" :size="22" /></span>
+        <div class="ov-text">
+          <span class="ov-num">{{ total }}</span>
+          <span class="ov-label">筛选结果事件（条）</span>
+        </div>
+      </div>
+      <div class="ov-item danger">
+        <span class="ov-icon"><AppIcon name="alert" :size="22" /></span>
+        <div class="ov-text">
+          <span class="ov-num">{{ highCount }}</span>
+          <span class="ov-label">其中高等级事件（条）</span>
+        </div>
+      </div>
+    </div>
+    <div class="divider"></div>
+
+    <section class="card search-card">
+      <div class="search-grid">
         <div class="field">
-          <label>开始日期</label>
-          <input v-model="filters.start" class="input" type="date" @change="onFilterChange" />
+          <label>关键字</label>
+          <input
+            v-model="filters.keyword"
+            class="input"
+            placeholder="事件 ID / 通道 / 类型"
+            @keyup.enter="search"
+          />
         </div>
         <div class="field">
-          <label>结束日期</label>
-          <input v-model="filters.end" class="input" type="date" @change="onFilterChange" />
-        </div>
-        <div class="field">
-          <label>通道</label>
-          <select v-model="filters.channel_id" class="select" @change="onFilterChange">
-            <option value="">全部通道</option>
-            <option v-for="i in 16" :key="i" :value="String(i)">
-              CH{{ String(i).padStart(2, '0') }}
-            </option>
+          <label>统计粒度</label>
+          <select v-model="unit" class="select" @change="onUnitChange">
+            <option v-for="u in unitOptions" :key="u.value" :value="u.value">{{ u.label }}</option>
           </select>
         </div>
         <div class="field">
-          <label>模块</label>
-          <select v-model="filters.module_id" class="select" @change="onFilterChange">
-            <option value="">全部模块</option>
-            <option v-for="i in 4" :key="i" :value="String(i)">模块 {{ i }}</option>
+          <label>开始时间</label>
+          <input v-model="startAt" class="input" :type="unit === 'hour' ? 'datetime-local' : 'date'" />
+        </div>
+        <div class="field">
+          <label>结束时间</label>
+          <input v-model="endAt" class="input" :type="unit === 'hour' ? 'datetime-local' : 'date'" />
+        </div>
+        <div class="field">
+          <label>通道</label>
+          <select v-model="filters.channel_id" class="select">
+            <option value="">全部通道</option>
+            <option v-for="i in 16" :key="i" :value="String(i)">CH{{ String(i).padStart(2, '0') }}</option>
           </select>
         </div>
         <div class="field">
           <label>事件类型</label>
-          <select v-model="filters.event_type" class="select" @change="onFilterChange">
+          <select v-model="filters.event_type" class="select">
             <option value="">全部类型</option>
             <option v-for="t in typeEntries" :key="t.key" :value="t.key">{{ t.label }}</option>
           </select>
         </div>
         <div class="field">
           <label>事件等级</label>
-          <select v-model="filters.event_level" class="select" @change="onFilterChange">
+          <select v-model="filters.event_level" class="select">
             <option value="">全部等级</option>
             <option v-for="(l, k) in EVENT_LEVELS" :key="k" :value="String(k)">{{ l.label }}</option>
           </select>
         </div>
+        <div class="search-actions">
+          <button class="btn primary" :disabled="loading" @click="search">
+            <AppIcon name="search" :size="15" />查询
+          </button>
+          <button class="btn ghost" @click="onReset">
+            <AppIcon name="refresh" :size="15" />重置
+          </button>
+        </div>
       </div>
-      <div class="filter-foot">
-        <span class="muted" style="font-size: 12px">
-          共 {{ total }} 条记录<template v-if="hasFilters"> · 已应用筛选条件</template>
-        </span>
-        <button class="btn sm ghost" @click="onReset">清除筛选</button>
+    </section>
+
+    <section class="card trend-card">
+      <div class="card-head">
+        <h3 class="card-title">事件趋势</h3>
+        <span class="peak">峰值 {{ trendPeak }} 次</span>
+      </div>
+      <div class="card-body">
+        <BarChart
+          v-if="trend.length"
+          :data="trend"
+          :height="220"
+          color="#1d5fd6"
+          unit="次"
+          :caption="trendCaption"
+        />
+        <div v-else class="empty">暂无可统计的时间段</div>
       </div>
     </section>
 
     <section class="card table-card">
+      <div class="card-head">
+        <h3 class="card-title">事件明细</h3>
+        <span class="muted" style="font-size: 12px">共 {{ total }} 条记录</span>
+      </div>
       <div class="table-wrap">
         <table class="data">
           <thead>
@@ -199,12 +399,12 @@ onMounted(() => {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="ev in items" :key="ev.event_id" class="clickable" @click="openDetail(ev)">
+            <tr v-for="ev in rows" :key="ev.event_id" class="clickable" @click="openDetail(ev)">
               <td class="mono nowrap">{{ ev.time_text }}</td>
               <td class="mono">{{ ev.event_id_text }}</td>
               <td class="nowrap"><b class="ch">{{ ev.channel_label }}</b></td>
               <td>M{{ ev.module_id }}</td>
-              <td>{{ ev.type_label }}</td>
+              <td class="nowrap">{{ ev.type_label }}</td>
               <td><StatusBadge :tone="levelTone[ev.event_level]" :label="ev.level_label" plain /></td>
               <td>
                 <span class="ack">
@@ -226,7 +426,7 @@ onMounted(() => {
 
       <div v-if="loading" class="empty">正在查询事件记录…</div>
       <EmptyState
-        v-else-if="!items.length"
+        v-else-if="!rows.length"
         icon="events"
         title="没有符合条件的事件"
         desc="尝试放宽时间范围或清除筛选条件"
@@ -278,24 +478,82 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.filter-card {
+.overview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px 56px;
+  padding: 4px 4px 18px;
+}
+.ov-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.ov-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-md);
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.ov-item.danger .ov-icon {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.ov-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+.ov-num {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+}
+.ov-item.danger .ov-num {
+  color: var(--danger);
+}
+.ov-label {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.divider {
+  height: 1px;
+  background: var(--line);
+  margin-bottom: 16px;
+}
+
+.search-card {
   padding: 16px;
   margin-bottom: 16px;
 }
-.filter-grid {
+.search-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 14px;
+  align-items: end;
 }
-.filter-foot {
+.search-actions {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 13px;
-  padding-top: 11px;
-  border-top: 1px dashed var(--line);
+  gap: 10px;
+  justify-content: flex-end;
 }
+
+.trend-card {
+  margin-bottom: 16px;
+}
+.peak {
+  font-size: 11px;
+  color: var(--ink-3);
+  background: var(--surface-3);
+  border-radius: 4px;
+  padding: 4px 10px;
+}
+
 .ch {
   color: var(--ink);
   font-weight: 700;
@@ -367,13 +625,19 @@ onMounted(() => {
 }
 
 @media (max-width: 1100px) {
-  .filter-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .search-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 640px) {
-  .filter-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .search-grid {
+    grid-template-columns: 1fr;
+  }
+  .search-actions {
+    justify-content: flex-start;
+  }
+  .overview {
+    gap: 16px 28px;
   }
   .detail-grid {
     grid-template-columns: 1fr;

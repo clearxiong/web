@@ -50,7 +50,7 @@ npm run preview
 
 ### 数据层：mock 是唯一数据源
 
-- `src/mock/db.js`：内存「设备」。固定种子（20261124）的 PRNG 生成近 30 天 306 条事件，派生统计、诊断、配置。所有状态是**模块级单例**——整页刷新即重置。时间推进是**惰性**的：各读接口入口调用 `tick()`，不要额外加定时器
+- `src/mock/db.js`：内存「设备」。固定种子（20261124）的 PRNG 按真实场景生成近 12 个月约 50 条事件（每月浪涌 0–8 次，模块级事件按年少量），派生统计、诊断、配置。所有状态是**模块级单例**——整页刷新即重置。时间推进是**惰性**的：各读接口入口调用 `tick()`，不要额外加定时器
 - `src/mock/api.js`：包一层 160–380ms 延迟；视图与 store 只依赖这一层，mock 内部怎么实现都行
 - `src/stores/`：手写响应式单例（无 Pinia）。`device.js` 每 1.5s 轮询 `api.getDevice()`（由 `AppShell` 启停）；`auth.js` 用 localStorage `spd.session`；`toast.js` 提供全局 `toast.info/success/warn/error(msg)`
 

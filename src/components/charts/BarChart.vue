@@ -45,7 +45,12 @@ const maxValue = computed(() => niceMax(Math.max(...items.value.map((d) => d.val
 const ticks = computed(() => [0, 0.25, 0.5, 0.75, 1].map((r) => Math.round(maxValue.value * r)))
 const slot = computed(() => plotW.value / Math.max(1, items.value.length))
 const barW = computed(() => Math.max(5, Math.min(34, slot.value * 0.58)))
-const labelStep = computed(() => (slot.value < 28 ? 2 : 1))
+const labelStep = computed(() => {
+  if (slot.value >= 40) return 1
+  if (slot.value >= 22) return 2
+  if (slot.value >= 15) return 3
+  return 4
+})
 
 function barHeight(v) {
   return (Number(v) || 0) / maxValue.value * plotH.value

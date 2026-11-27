@@ -83,23 +83,24 @@ const MODULE_LOCATIONS = [
 ]
 
 // 16 路防雷通道：每路一块 SPD，寿命、浪涌计数各自独立
+// surge_count 是出厂以来的累计浪涌次数，按真实场景每路每月 0–2 次、投运约两年估算
 const CHANNEL_BASE = [
-  { life_percent: 96, surge_count: 128 },
-  { life_percent: 94, surge_count: 96 },
-  { life_percent: 91, surge_count: 211 },
-  { life_percent: 88, surge_count: 64 },
-  { life_percent: 93, surge_count: 152 },
-  { life_percent: 90, surge_count: 88 },
-  { life_percent: 84, surge_count: 173 },
-  { life_percent: 81, surge_count: 57 },
-  { life_percent: 79, surge_count: 206 },
-  { life_percent: 76, surge_count: 141 },
-  { life_percent: 72, surge_count: 97, reset_mode: 'Reset' },
-  { life_percent: 68, surge_count: 63 },
-  { life_percent: 95, surge_count: 118 },
-  { life_percent: 92, surge_count: 74 },
-  { life_percent: 89, surge_count: 159 },
-  { life_percent: 86, surge_count: 42 }
+  { life_percent: 96, surge_count: 18 },
+  { life_percent: 94, surge_count: 9 },
+  { life_percent: 91, surge_count: 26 },
+  { life_percent: 88, surge_count: 6 },
+  { life_percent: 93, surge_count: 14 },
+  { life_percent: 90, surge_count: 11 },
+  { life_percent: 84, surge_count: 21 },
+  { life_percent: 81, surge_count: 4 },
+  { life_percent: 79, surge_count: 23 },
+  { life_percent: 76, surge_count: 12 },
+  { life_percent: 72, surge_count: 8, reset_mode: 'Reset' },
+  { life_percent: 68, surge_count: 5 },
+  { life_percent: 95, surge_count: 16 },
+  { life_percent: 92, surge_count: 7 },
+  { life_percent: 89, surge_count: 19 },
+  { life_percent: 86, surge_count: 3 }
 ]
 
 const state = {
@@ -208,6 +209,31 @@ function makeEvent(ms, channelId, type, level, moduleId = null) {
   }
 }
 
+// 近 12 个月每月的浪涌次数：真实部署里多数月份 0–4 次，雷雨季偶发 6–8 次
+const MONTH_SURGE = [1, 0, 2, 3, 5, 8, 6, 3, 1, 0, 2, 4]
+// 模块级事件按年只发生少量几次
+const YEAR_MODULE_EVENTS = [
+  { type: 'COMM_ERROR', level: 2, count: 6 },
+  { type: 'MODULE_OFFLINE', level: 3, count: 3 },
+  { type: 'QUEUE_OVERFLOW', level: 3, count: 2 }
+]
+const YEAR_LIFE_LOW = 4
+
+function monthRanges() {
+  const now = new Date()
+  const list = []
+  for (let i = 11; i >= 0; i--) {
+    list.push({
+      from: new Date(now.getFullYear(), now.getMonth() - i, 1).getTime(),
+      to:
+        i === 0
+          ? now.getTime()
+          : new Date(now.getFullYear(), now.getMonth() - i + 1, 1).getTime() - 1
+    })
+  }
+  return list
+}
+
 function seedEvents() {
   const weights = state.channels.map((c) => c.surge_count + 20)
   const totalWeight = weights.reduce((a, b) => a + b, 0)
@@ -221,32 +247,49 @@ function seedEvents() {
   }
 
   const list = []
-  const TOTAL = 306
-  for (let i = 0; i < TOTAL; i++) {
-    const r = rand()
-    let type = 'SURGE_TRIGGER'
-    if (r > 0.97) type = 'MODULE_OFFLINE'
-    else if (r > 0.93) type = 'QUEUE_OVERFLOW'
-    else if (r > 0.85) type = 'COMM_ERROR'
-    else if (r > 0.8) type = 'LIFE_LOW'
+  const months = monthRanges()
 
-    let level = 1
-    if (type === 'QUEUE_OVERFLOW' || type === 'MODULE_OFFLINE') level = 3
-    else if (type === 'COMM_ERROR' || type === 'LIFE_LOW') level = 2
-    else if (rand() > 0.78) level = 2
+  const surgeAt = (ms) => {
+    const ch = channelPick()
+    const level = rand() > 0.82 ? 2 : 1
+    const event = makeEvent(ms, ch.channel_id, 'SURGE_TRIGGER', level)
+    ch.surge_count += 1
+    event.event_counter = ch.surge_count
+    list.push(event)
+  }
 
-    const ms = START - Math.floor(rand() * 30 * DAY) - randInt(0, 3600 * 1000)
-    if (type === 'SURGE_TRIGGER' || type === 'LIFE_LOW') {
-      const ch = channelPick()
-      const event = makeEvent(ms, ch.channel_id, type, level)
-      if (type === 'SURGE_TRIGGER') {
-        ch.surge_count += 1
-        event.event_counter = ch.surge_count
-      }
-      list.push(event)
-    } else {
+  months.forEach((month, index) => {
+    const count = MONTH_SURGE[index]
+    if (!count) return
+    // 一场雷雨会在同一天连续触发几次，先按雷雨日聚合再摊到具体时刻
+    const stormDays = Math.max(1, Math.ceil(count / 3))
+    const days = []
+    for (let d = 0; d < stormDays; d++) days.push(randInt(month.from, month.to))
+    for (let i = 0; i < count; i++) {
+      const base = new Date(days[i % stormDays])
+      const ts = new Date(
+        base.getFullYear(),
+        base.getMonth(),
+        base.getDate(),
+        randInt(12, 23),
+        randInt(0, 59),
+        randInt(0, 59)
+      ).getTime()
+      surgeAt(Math.min(month.to, ts))
+    }
+  })
+
+  YEAR_MODULE_EVENTS.forEach(({ type, level, count }) => {
+    for (let i = 0; i < count; i++) {
+      const ms = randInt(months[0].from, months[months.length - 1].to)
       list.push(makeEvent(ms, null, type, level, randInt(1, MODULE_COUNT)))
     }
+  })
+
+  for (let i = 0; i < YEAR_LIFE_LOW; i++) {
+    const ms = randInt(months[0].from, months[months.length - 1].to)
+    const ch = channelPick()
+    list.push(makeEvent(ms, ch.channel_id, 'LIFE_LOW', 2))
   }
 
   list.sort((a, b) => a.timestamp_ms - b.timestamp_ms)
@@ -512,14 +555,14 @@ function statistics() {
   for (let i = 11; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
     const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
-    const base = 26 + Math.abs(Math.sin((d.getMonth() + 3) * 1.7)) * 90
-    monthly.push({ month: key, label: `${d.getMonth() + 1}月`, count: Math.round(base + i * 3) })
+    monthly.push({
+      month: key,
+      label: `${d.getMonth() + 1}月`,
+      count: state.events.filter(
+        (e) => e.event_type === 'SURGE_TRIGGER' && formatDate(e.timestamp_ms).slice(0, 7) === key
+      ).length
+    })
   }
-  monthly[monthly.length - 1].count = state.events.filter(
-    (e) =>
-      e.event_type === 'SURGE_TRIGGER' &&
-      formatDate(e.timestamp_ms).slice(0, 7) === formatDate(Date.now()).slice(0, 7)
-  ).length
 
   const typeCount = {}
   Object.keys(EVENT_TYPES).forEach((k) => (typeCount[k] = 0))
@@ -725,6 +768,7 @@ export function getEventsPage(query = {}) {
     module_id = '',
     event_type = '',
     event_level = '',
+    keyword = '',
     start = '',
     end = ''
   } = query
@@ -733,12 +777,23 @@ export function getEventsPage(query = {}) {
   if (module_id) list = list.filter((e) => e.module_id === Number(module_id))
   if (event_type) list = list.filter((e) => e.event_type === event_type)
   if (event_level) list = list.filter((e) => e.event_level === Number(event_level))
+  const kw = String(keyword).trim().toLowerCase()
+  if (kw) {
+    list = list.filter((e) =>
+      [
+        e.event_id_text,
+        e.channel_name,
+        `M${e.module_id}`,
+        EVENT_TYPES[e.event_type]?.label
+      ].some((text) => String(text || '').toLowerCase().includes(kw))
+    )
+  }
   if (start) {
-    const t = new Date(`${start}T00:00:00`).getTime()
+    const t = new Date(start.length > 10 ? start : `${start}T00:00:00`).getTime()
     if (!Number.isNaN(t)) list = list.filter((e) => e.timestamp_ms >= t)
   }
   if (end) {
-    const t = new Date(`${end}T23:59:59`).getTime()
+    const t = new Date(end.length > 10 ? end : `${end}T23:59:59`).getTime()
     if (!Number.isNaN(t)) list = list.filter((e) => e.timestamp_ms <= t)
   }
   const total = list.length
