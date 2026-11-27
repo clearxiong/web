@@ -653,6 +653,8 @@ export function tick() {
     state.tempC = clamp(state.tempC + (rand() - 0.5) * 0.12, 34, 44)
     state.modules.forEach((m) => {
       m.heartbeat_counter += Math.round(dt / 1000)
+      // 在线模块持续应答心跳，最近通信时间随轮询推进
+      if (m.online) m.last_communication_time = iso(now)
       if (m.pending_event_count > 0 && rand() > 0.7) {
         m.pending_event_count = Math.max(0, m.pending_event_count - 1)
       }

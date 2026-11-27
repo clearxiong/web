@@ -8,7 +8,7 @@ import StatusBadge from '../components/StatusBadge.vue'
 import EmptyState from '../components/EmptyState.vue'
 import { useDeviceStore } from '../stores/device'
 import api from '../mock/api'
-import { timeAgo } from '../utils/format'
+import { formatDateTime, timeAgo } from '../utils/format'
 
 const { state, refresh } = useDeviceStore()
 
@@ -113,46 +113,18 @@ onBeforeUnmount(() => {
         <h3 class="card-title">避雷模块通信状态</h3>
         <span class="muted" style="font-size: 12px">最近通信自动刷新</span>
       </div>
-      <div v-if="diag" class="table-wrap">
-        <table class="data">
-          <thead>
-            <tr>
-              <th>模块</th>
-              <th>地址</th>
-              <th>状态</th>
-              <th>固件</th>
-              <th class="num">心跳</th>
-              <th class="num">I²C 错误</th>
-              <th class="num">CRC 错误</th>
-              <th class="num">重启</th>
-              <th style="min-width: 150px">事件队列</th>
-              <th class="num">溢出</th>
-              <th>最近通信</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="m in diag.modules" :key="m.module_id">
-              <td><b class="mod-name">M{{ m.module_id }}</b></td>
-              <td class="mono">{{ m.address }}</td>
-              <td><StatusBadge :tone="m.online ? 'ok' : 'muted'" :label="m.online ? '在线' : '离线'" live /></td>
-              <td class="mono">{{ m.firmware }}</td>
-              <td class="num">{{ m.heartbeat_counter.toLocaleString() }}</td>
-              <td class="num" :class="{ alert: m.communication_error_count > 20 }">{{ m.communication_error_count }}</td>
-              <td class="num" :class="{ alert: m.crc_error_count > 5 }">{{ m.crc_error_count }}</td>
-              <td class="num">{{ m.restart_count }}</td>
-              <td>
-                <div class="queue-cell">
-                  <div class="progress" :class="m.queue_used > m.queue_capacity * 0.7 ? 'warn' : 'ok'">
-                    <span :style="{ width: (m.queue_used / m.queue_capacity) * 100 + '%' }"></span>
-                  </div>
-                  <span class="mono">{{ m.queue_used }}/{{ m.queue_capacity }}</span>
-                </div>
-              </td>
-              <td class="num" :class="{ alert: m.event_overflow_count > 0 }">{{ m.event_overflow_count }}</td>
-              <td class="nowrap">{{ timeAgo(m.last_communication_time) }}</td>
-            </tr>
-          </tbody>
-        </table>
+      <div v-if="diag" class="mod-grid">
+        <div v-for="m in diag.modules" :key="m.module_id" class="mod-card">
+          <div class="mod-head">
+            <span class="mod-id">M{{ m.module_id }}</span>
+            <StatusBadge :tone="m.online ? 'ok' : 'muted'" :label="m.online ? '在线' : '离线'" live />
+          </div>
+          <dl class="mod-fields">
+            <div><dt>固件</dt><dd class="mono">{{ m.firmware }}</dd></div>
+            <div><dt>重启次数</dt><dd>{{ m.restart_count }}</dd></div>
+            <div><dt>最近通信</dt><dd class="mono">{{ formatDateTime(m.last_communication_time) }}</dd></div>
+          </dl>
+        </div>
       </div>
       <div v-else class="empty">正在读取模块状态…</div>
     </section>
@@ -410,35 +382,71 @@ onBeforeUnmount(() => {
   color: var(--brand);
   opacity: 0.8;
 }
-.mod-name {
+.mod-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  padding: 16px 18px;
+}
+.mod-card {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  padding: 12px 14px;
+}
+.mod-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.mod-id {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  background: var(--surface-3);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 700;
+}
+.mod-fields {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.mod-fields > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.mod-fields dt {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+.mod-fields dd {
+  margin: 0;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--ink);
+  white-space: nowrap;
 }
 th.num,
 td.num {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.alert {
-  color: var(--danger);
-  font-weight: 700;
+@media (max-width: 1100px) {
+  .mod-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
-.queue-cell {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.queue-cell .progress {
-  flex: 1;
-  height: 5px;
-  min-width: 60px;
-}
-.queue-cell span {
-  font-size: 10.5px;
-  color: var(--ink-3);
-  white-space: nowrap;
-}
-
 @media (max-width: 900px) {
   .toolbar {
     align-items: flex-start;
@@ -453,6 +461,11 @@ td.num {
     flex: 1 1 110px;
     width: auto;
     min-width: 0;
+  }
+}
+@media (max-width: 640px) {
+  .mod-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>
