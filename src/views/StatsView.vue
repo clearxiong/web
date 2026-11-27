@@ -9,7 +9,6 @@ import api from '../mock/api'
 import { formatClock } from '../utils/format'
 
 const stats = ref(null)
-const diagnostics = ref(null)
 const loading = ref(false)
 const updatedAt = ref(null)
 
@@ -49,9 +48,7 @@ const channelData = computed(() =>
 async function load() {
   loading.value = true
   try {
-    const [s, d] = await Promise.all([api.getStatistics(), api.getDiagnostics()])
-    stats.value = s
-    diagnostics.value = d
+    stats.value = await api.getStatistics()
     updatedAt.value = new Date()
   } finally {
     loading.value = false
@@ -151,7 +148,7 @@ onMounted(load)
         </div>
       </section>
 
-      <div class="grid cols-3 chart-row">
+      <div class="grid cols-2 chart-row">
         <section class="card">
           <div class="card-head">
             <div>
@@ -180,52 +177,6 @@ onMounted(load)
           </div>
         </section>
 
-        <section class="card">
-          <div class="card-head">
-            <div>
-              <h3 class="card-title">异常与故障统计</h3>
-            </div>
-          </div>
-          <div class="card-body">
-            <ul class="abnormal-list">
-              <li>
-                <span class="ab-icon warn"><AppIcon name="alert" :size="15" /></span>
-                <div>
-                  <b>{{ stats.life_alarm_count }}</b>
-                  <span>寿命告警通道</span>
-                </div>
-                <em>当前</em>
-              </li>
-              <li>
-                <span class="ab-icon danger"><AppIcon name="diagnostics" :size="15" /></span>
-                <div>
-                  <b>{{ diagnostics?.i2c_error_total ?? '—' }}</b>
-                  <span>I²C 通信错误</span>
-                </div>
-                <em>累计</em>
-              </li>
-              <li>
-                <span class="ab-icon danger"><AppIcon name="shield" :size="15" /></span>
-                <div>
-                  <b>{{ diagnostics?.crc_error_total ?? '—' }}</b>
-                  <span>CRC 校验错误</span>
-                </div>
-                <em>累计</em>
-              </li>
-              <li>
-                <span class="ab-icon muted"><AppIcon name="events" :size="15" /></span>
-                <div>
-                  <b>{{ stats.event_overflow_count }}</b>
-                  <span>事件队列溢出</span>
-                </div>
-                <em>累计</em>
-              </li>
-            </ul>
-            <p class="abnormal-note">
-              通信与队列异常来源于采集模块与 I²C 总线诊断；异常次数用于运维排查，不参与寿命百分比计算。
-            </p>
-          </div>
-        </section>
       </div>
 
       <section class="card health-card">
@@ -330,68 +281,6 @@ onMounted(load)
 .module-legend b {
   color: var(--ink);
   font-variant-numeric: tabular-nums;
-}
-.abnormal-list {
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-}
-.abnormal-list li {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding-bottom: 10px;
-  border-bottom: 1px dashed var(--line);
-}
-.abnormal-list li:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-.ab-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 4px;
-  display: grid;
-  place-items: center;
-  flex: none;
-  background: var(--muted-soft);
-  color: var(--muted);
-}
-.ab-icon.warn {
-  background: var(--warn-soft);
-  color: var(--warn);
-}
-.ab-icon.danger {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-.abnormal-list div {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-.abnormal-list b {
-  font-size: 18px;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-}
-.abnormal-list span {
-  font-size: 11px;
-  color: var(--ink-3);
-}
-.abnormal-list em {
-  font-style: normal;
-  font-size: 10px;
-  color: var(--ink-3);
-  background: var(--surface-3);
-  border-radius: 4px;
-  padding: 2px 7px;
-}
-.abnormal-note {
-  margin-top: 12px;
-  font-size: 11px;
-  line-height: 1.65;
-  color: var(--ink-3);
 }
 
 .health-card {
