@@ -13,7 +13,7 @@ import { downloadFile, formatDate, toCsv } from '../utils/format'
 
 const route = useRoute()
 const toast = useToast()
-const { EVENT_TYPES, EVENT_LEVELS } = api.meta
+const { EVENT_LEVELS } = api.meta
 
 const HOUR = 3600 * 1000
 const DAY = 24 * HOUR
@@ -34,7 +34,6 @@ const unitLimit = {
 const filters = reactive({
   keyword: '',
   channel_id: '',
-  event_type: '',
   event_level: ''
 })
 
@@ -51,7 +50,6 @@ const pageSize = 10
 const selected = ref(null)
 
 const levelTone = { 1: 'muted', 2: 'warn', 3: 'danger' }
-const typeEntries = Object.values(EVENT_TYPES)
 
 function inputValue(date, withTime) {
   const base = `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
@@ -124,7 +122,7 @@ async function search() {
       page_size: 5000,
       keyword: filters.keyword.trim(),
       channel_id: filters.channel_id,
-      event_type: filters.event_type,
+      event_type: 'SURGE_TRIGGER',
       event_level: filters.event_level,
       start: new Date(startMs(applied.unit, applied.start)).toISOString(),
       end: new Date(endMs(applied.unit, applied.end)).toISOString()
@@ -291,7 +289,7 @@ onMounted(() => {
         <span class="ov-icon"><AppIcon name="events" :size="22" /></span>
         <div class="ov-text">
           <span class="ov-num">{{ total }}</span>
-          <span class="ov-label">筛选结果事件（条）</span>
+          <span class="ov-label">雷击事件（条）</span>
         </div>
       </div>
       <div class="ov-item danger">
@@ -334,13 +332,6 @@ onMounted(() => {
           <select v-model="filters.channel_id" class="select">
             <option value="">全部通道</option>
             <option v-for="i in 16" :key="i" :value="String(i)">CH{{ String(i).padStart(2, '0') }}</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>事件类型</label>
-          <select v-model="filters.event_type" class="select">
-            <option value="">全部类型</option>
-            <option v-for="t in typeEntries" :key="t.key" :value="t.key">{{ t.label }}</option>
           </select>
         </div>
         <div class="field">
@@ -391,11 +382,9 @@ onMounted(() => {
               <th>事件时间</th>
               <th>事件 ID</th>
               <th>通道</th>
+              <th>名称</th>
               <th>模块</th>
-              <th>事件类型</th>
               <th>等级</th>
-              <th>确认 / 上报</th>
-              <th class="col-op">操作</th>
             </tr>
           </thead>
           <tbody>
@@ -403,21 +392,10 @@ onMounted(() => {
               <td class="mono nowrap">{{ ev.time_text }}</td>
               <td class="mono">{{ ev.event_id_text }}</td>
               <td class="nowrap"><b class="ch">{{ ev.channel_label }}</b></td>
-              <td>M{{ ev.module_id }}</td>
-              <td class="nowrap">{{ ev.type_label }}</td>
-              <td><StatusBadge :tone="levelTone[ev.event_level]" :label="ev.level_label" plain /></td>
+              <td class="nowrap">{{ ev.channel_alias }}</td>
+              <td class="nowrap">M{{ ev.module_id }}</td>
               <td>
-                <span class="ack">
-                  <i class="dot" :class="ev.acknowledged ? 'ok' : 'warn'"></i>
-                  {{ ev.acknowledged ? '已确认' : '未确认' }}
-                </span>
-                <span class="ack">
-                  <i class="dot" :class="ev.uploaded ? 'ok' : 'muted'"></i>
-                  {{ ev.uploaded ? '已上报' : '待上报' }}
-                </span>
-              </td>
-              <td class="col-op">
-                <button class="link-btn" @click.stop="openDetail(ev)">详情</button>
+                <StatusBadge :tone="levelTone[ev.event_level]" :label="`L${ev.event_level}`" plain />
               </td>
             </tr>
           </tbody>
@@ -541,6 +519,7 @@ onMounted(() => {
   display: flex;
   gap: 10px;
   justify-content: flex-end;
+  grid-column: span 2;
 }
 
 .trend-card {
@@ -557,15 +536,6 @@ onMounted(() => {
 .ch {
   color: var(--ink);
   font-weight: 700;
-}
-.ack {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  color: var(--ink-3);
-  margin-right: 10px;
-  white-space: nowrap;
 }
 .table-card {
   overflow: hidden;

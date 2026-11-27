@@ -806,6 +806,7 @@ export function getEventsPage(query = {}) {
     items: list.slice(startIdx, startIdx + page_size).map((e) => ({
       ...e,
       channel_label: e.channel_id ? e.channel_name : `模块 M${e.module_id}`,
+      channel_alias: e.channel_id ? state.channels[e.channel_id - 1].alias : '—',
       type_label: EVENT_TYPES[e.event_type]?.label || e.event_type,
       level_label: EVENT_LEVELS[e.event_level]?.label || e.event_level,
       time_text: formatDateTime(e.timestamp_ms)
