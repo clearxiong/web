@@ -64,20 +64,18 @@ onBeforeUnmount(() => {
   position: fixed;
   inset: 0;
   z-index: 3000;
-  background: rgba(10, 20, 35, 0.45);
-  backdrop-filter: blur(2px);
+  background: rgba(0, 0, 0, 0.5);
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 8vh 18px 24px;
+  padding: 15vh 18px 24px;
   overflow-y: auto;
 }
 .modal-card {
   width: 100%;
   background: var(--surface);
-  border-radius: 16px;
-  box-shadow: var(--shadow-lg);
-  border: 1px solid var(--line);
+  border-radius: 2px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
   overflow: hidden;
 }
 .modal-head {
@@ -85,13 +83,13 @@ onBeforeUnmount(() => {
   align-items: flex-start;
   justify-content: space-between;
   gap: 14px;
-  padding: 18px 20px 14px;
-  border-bottom: 1px solid var(--line);
+  padding: 20px 20px 10px;
 }
 .modal-title {
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.2px;
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: #303133;
 }
 .modal-sub {
   margin-top: 3px;
@@ -99,11 +97,11 @@ onBeforeUnmount(() => {
   color: var(--ink-3);
 }
 .modal-close {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 0;
   border: none;
-  background: var(--surface-3);
+  background: transparent;
   color: var(--ink-3);
   cursor: pointer;
   display: grid;
@@ -111,19 +109,18 @@ onBeforeUnmount(() => {
   flex: none;
 }
 .modal-close:hover {
-  background: var(--line);
-  color: var(--ink);
+  background: transparent;
+  color: var(--brand);
 }
 .modal-body {
-  padding: 18px 20px;
+  padding: 30px 20px;
 }
 .modal-foot {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  padding: 14px 20px 18px;
-  border-top: 1px solid var(--line);
-  background: var(--surface-2);
+  padding: 10px 20px 20px;
+  background: transparent;
 }
 .modal-enter-active,
 .modal-leave-active {

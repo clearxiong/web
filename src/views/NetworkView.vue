@@ -201,7 +201,7 @@ onMounted(load)
   border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--ink-2);
-  font-size: 13.5px;
+  font-size: 14px;
   cursor: pointer;
   transition: color 0.15s, border-color 0.15s;
 }
@@ -231,7 +231,8 @@ onMounted(load)
 }
 .row-label {
   text-align: left;
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 700;
   color: var(--ink-2);
 }
 .row-label i {

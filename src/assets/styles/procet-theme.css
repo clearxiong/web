@@ -63,6 +63,10 @@
   /* Layout */
   --sidebar-w: 242px;
   --topbar-h: 50px;
+
+  /* Type：与 newSwitch（Element UI）一致 */
+  --font-sans: "Helvetica Neue", Helvetica, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", Arial, sans-serif;
 }
 
 /* ---------- 页面容器 ---------- */
@@ -148,12 +152,12 @@
 /* ---------- 按钮（el-button） ---------- */
 .procet .btn {
   height: 36px;
-  padding: 0 16px;
+  padding: 0 20px;
   border-radius: 4px;
   border: 1px solid var(--line-strong);
   background: var(--surface);
   color: var(--ink-2);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
 }
 
@@ -181,14 +185,14 @@
 }
 
 .procet .btn.danger {
-  background: #fef0f0;
-  color: var(--danger);
-  border-color: var(--danger-line);
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
 }
 
 .procet .btn.danger:hover {
-  background: var(--danger);
-  border-color: var(--danger);
+  background: #f78989;
+  border-color: #f78989;
   color: #fff;
 }
 
@@ -227,21 +231,21 @@
 
 /* ---------- 表单 ---------- */
 .procet .field > label {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 700;
   color: var(--ink-2);
   letter-spacing: 0;
 }
 
 .procet .input,
 .procet .select {
-  height: 38px;
-  padding: 0 12px;
+  height: 36px;
+  padding: 0 15px;
   border: 1px solid var(--line-strong);
   border-radius: 4px;
   background: var(--surface);
   color: var(--ink);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .procet .input:hover,
@@ -289,12 +293,12 @@
 }
 
 .procet table.data th {
-  padding: 12px 14px;
-  background: var(--surface-3);
+  padding: 10px 14px;
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
-  color: var(--ink-3);
+  color: var(--muted);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0;
   text-transform: none;
 }
@@ -305,8 +309,8 @@
   color: var(--ink-2);
 }
 
-.procet table.data tbody tr:nth-child(even) {
-  background: var(--surface-2);
+.procet table.data tbody tr {
+  background: var(--surface);
 }
 
 .procet table.data tbody tr:hover {
@@ -398,16 +402,17 @@
 
 /* ---------- 弹层（Teleport 到 body） ---------- */
 .procet-body .modal-overlay .modal-card {
-  border-radius: 4px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  border-radius: 2px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 .procet-body .modal-card .modal-title {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 400;
   letter-spacing: 0;
+  color: #303133;
 }
 .procet-body .modal-card .modal-close {
-  border-radius: 4px;
+  border-radius: 0;
 }
 .procet-body .modal-card .confirm-icon {
   border-radius: 4px;
@@ -415,9 +420,21 @@
 .procet-body .modal-card .confirm-detail {
   border-radius: 4px;
 }
-.procet-body .toast-stack .toast-item {
+/* 弹层内按钮与页面内一致（Teleport 到 body，不在 .procet 作用域） */
+.procet-body .btn {
+  height: 36px;
+  padding: 0 20px;
   border-radius: 4px;
-  border-left-width: 1px;
-  border-left-color: var(--line);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  font-size: 14px;
+  font-weight: 500;
+}
+.procet-body .btn.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+.procet-body .btn.danger:hover {
+  background: #f78989;
+  border-color: #f78989;
+  color: #fff;
 }

@@ -147,7 +147,7 @@ onMounted(load)
   border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--ink-2);
-  font-size: 13.5px;
+  font-size: 14px;
   cursor: pointer;
   transition: color 0.15s, border-color 0.15s;
 }

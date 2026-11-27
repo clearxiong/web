@@ -243,7 +243,7 @@ onBeforeUnmount(() => {
             <div
               v-show="openGroup === group.title"
               class="nav-sub"
-              :style="{ '--sub-h': `${group.items.length * 44}px` }"
+              :style="{ '--sub-h': `${group.items.length * 50}px` }"
             >
               <RouterLink
                 v-for="item in group.items"
@@ -299,7 +299,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 0 20px;
+  padding: 0 24px;
   background: var(--surface);
   border-bottom: 1px solid #ddd;
 }
@@ -493,7 +493,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 50px;
+  height: 56px;
   padding: 0 20px;
   color: var(--sidebar-ink);
   font-size: 14px;
@@ -504,6 +504,7 @@ onBeforeUnmount(() => {
   color: #fff;
 }
 .nav-home.active {
+  background: var(--sidebar-3);
   color: var(--brand);
 }
 .nav-home.active .nav-parent-icon {
@@ -515,7 +516,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 10px;
   width: 100%;
-  height: 50px;
+  height: 56px;
   padding: 0 20px;
   border: none;
   background: transparent;
@@ -571,10 +572,10 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 9px;
-  height: 44px;
+  height: 50px;
   padding: 0 20px 0 50px;
   color: var(--sidebar-ink);
-  font-size: 13px;
+  font-size: 14px;
   transition: background 0.15s, color 0.15s;
 }
 .nav-item:hover {

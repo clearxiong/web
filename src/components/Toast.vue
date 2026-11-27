@@ -24,75 +24,68 @@ const { state, dismiss } = useToast()
 <style scoped>
 .toast-stack {
   position: fixed;
-  top: 76px;
-  right: 22px;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 4000;
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  width: min(360px, calc(100vw - 32px));
+  align-items: center;
+  gap: 8px;
+  width: min(380px, calc(100vw - 32px));
   pointer-events: none;
 }
 .toast-item {
   pointer-events: auto;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
-  padding: 11px 12px;
-  border-radius: 11px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-md);
-  font-size: 13px;
-  color: var(--ink);
-  border-left: 3px solid var(--brand);
+  width: 100%;
+  padding: 15px 20px;
+  border-radius: 4px;
+  background: #edf2fc;
+  border: 1px solid var(--info-line);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  font-size: 14px;
+  color: var(--muted);
 }
 .toast-item.success {
-  border-left-color: var(--ok);
-}
-.toast-item.warn {
-  border-left-color: var(--warn);
-}
-.toast-item.error {
-  border-left-color: var(--danger);
-}
-.toast-icon {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--brand-soft);
-  color: var(--brand);
-  flex: none;
-}
-.toast-item.success .toast-icon {
   background: var(--ok-soft);
+  border-color: var(--ok-line);
   color: var(--ok);
 }
-.toast-item.warn .toast-icon {
+.toast-item.warn {
   background: var(--warn-soft);
+  border-color: var(--warn-line);
   color: var(--warn);
 }
-.toast-item.error .toast-icon {
+.toast-item.error {
   background: var(--danger-soft);
+  border-color: var(--danger-line);
   color: var(--danger);
+}
+.toast-icon {
+  display: grid;
+  place-items: center;
+  color: inherit;
+  flex: none;
 }
 .toast-msg {
   flex: 1;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 .toast-close {
   border: none;
   background: transparent;
-  color: var(--ink-3);
+  color: inherit;
+  opacity: 0.7;
   cursor: pointer;
   padding: 2px;
   display: grid;
   place-items: center;
 }
 .toast-close:hover {
-  color: var(--ink);
+  opacity: 1;
 }
 .toast-enter-active,
 .toast-leave-active {
@@ -101,6 +94,6 @@ const { state, dismiss } = useToast()
 .toast-enter-from,
 .toast-leave-to {
   opacity: 0;
-  transform: translateX(14px);
+  transform: translateY(-14px);
 }
 </style>

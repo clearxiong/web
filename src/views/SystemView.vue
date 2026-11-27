@@ -956,14 +956,14 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid var(--line);
 }
 .tab {
-  height: 48px;
+  height: 40px;
   padding: 0 20px;
   border: none;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
   background: transparent;
   color: var(--ink-2);
-  font-size: 13.5px;
+  font-size: 14px;
   cursor: pointer;
   transition: color 0.15s, border-color 0.15s;
 }
@@ -997,7 +997,8 @@ onBeforeUnmount(() => {
 }
 .row-label {
   text-align: right;
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 700;
   color: var(--ink-2);
 }
 .row-label i {

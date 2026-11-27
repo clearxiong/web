@@ -343,19 +343,19 @@ onMounted(loadSyslog)
 }
 .pager-size {
   width: 104px;
-  height: 30px;
+  height: 32px;
   font-size: 12px;
 }
 .pg {
-  min-width: 30px;
-  height: 30px;
+  min-width: 32px;
+  height: 32px;
   padding: 0 8px;
   border-radius: 4px;
   border: 1px solid var(--line);
   background: var(--surface);
   color: var(--ink-2);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 400;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
