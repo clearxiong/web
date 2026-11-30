@@ -1,14 +1,33 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import StatCard from '../components/StatCard.vue'
 import BarChart from '../components/charts/BarChart.vue'
-import LineChart from '../components/charts/LineChart.vue'
 import DonutChart from '../components/charts/DonutChart.vue'
 import api from '../mock/api'
+import { useToast } from '../stores/toast'
 import { formatClock } from '../utils/format'
+import {
+  PERIOD_UNITS,
+  PERIOD_UNIT_TEXT,
+  buildPeriodBuckets,
+  countByBucket,
+  defaultPeriodRange,
+  periodEnd,
+  periodLimitHint,
+  periodStart
+} from '../utils/period'
 
-const stats = ref(null)
+const toast = useToast()
+const { EVENT_TYPES } = api.meta
+
+const unit = ref('month')
+const startAt = ref('')
+const endAt = ref('')
+const applied = reactive({ unit: 'month', start: '', end: '' })
+
+const events = ref([])
+const snapshot = ref(null)
 const loading = ref(false)
 const updatedAt = ref(null)
 
@@ -20,42 +39,110 @@ const typeColors = {
   QUEUE_OVERFLOW: '#64748b'
 }
 
-const typeData = computed(() =>
-  (stats.value?.type_distribution || []).map((t) => ({
-    label: t.label,
-    value: t.count,
-    color: typeColors[t.key]
+const peakLabel = computed(
+  () => ({ day: '单日峰值', month: '单月峰值', year: '单年峰值' })[applied.unit]
+)
+
+const surges = computed(() => events.value.filter((ev) => ev.event_type === 'SURGE_TRIGGER'))
+const surgeCount = computed(() => surges.value.length)
+const highCount = computed(() => events.value.filter((ev) => ev.event_level >= 2).length)
+const channelCount = computed(
+  () => new Set(surges.value.map((ev) => ev.channel_id).filter(Boolean)).size
+)
+
+const buckets = computed(() => buildPeriodBuckets(applied.unit, applied.start, applied.end))
+const trend = computed(() => countByBucket(surges.value, applied.unit, buckets.value))
+const peak = computed(() => Math.max(0, ...trend.value.map((d) => d.value)))
+const trendCaption = computed(
+  () => `按${PERIOD_UNIT_TEXT[applied.unit]}统计 · ${applied.start} ~ ${applied.end}`
+)
+
+const typeData = computed(() => {
+  const counts = {}
+  for (const ev of events.value) counts[ev.event_type] = (counts[ev.event_type] || 0) + 1
+  return Object.entries(counts)
+    .sort((a, b) => b[1] - a[1])
+    .map(([key, value]) => ({
+      label: EVENT_TYPES[key]?.short || key,
+      value,
+      color: typeColors[key]
+    }))
+})
+
+const channelData = computed(() => {
+  const counts = new Array(16).fill(0)
+  for (const ev of surges.value) {
+    if (ev.channel_id) counts[ev.channel_id - 1] += 1
+  }
+  return counts.map((count, i) => ({
+    label: `CH${String(i + 1).padStart(2, '0')}`,
+    value: count
   }))
-)
+})
 
-const recentEventTotal = computed(() =>
-  typeData.value.reduce((sum, t) => sum + t.value, 0)
-)
-
-const dailyMax = computed(() =>
-  Math.max(1, ...(stats.value?.daily || []).map((d) => d.count))
-)
-
-const channelData = computed(() =>
-  (stats.value?.channel_event_count || []).map((c) => ({
-    ...c,
-    label: c.label,
-    title: c.label,
-    color: '#1d5fd6'
+const moduleData = computed(() => {
+  const counts = [0, 0, 0, 0]
+  for (const ev of surges.value) {
+    if (ev.module_id) counts[ev.module_id - 1] += 1
+  }
+  return counts.map((count, i) => ({
+    module_id: i + 1,
+    label: `模块 ${i + 1}`,
+    count,
+    value: count
   }))
-)
+})
+
+function setDefaultRange() {
+  const [s, e] = defaultPeriodRange(unit.value)
+  startAt.value = s
+  endAt.value = e
+}
 
 async function load() {
+  if (!startAt.value || !endAt.value) setDefaultRange()
+  const hint = periodLimitHint(unit.value, startAt.value, endAt.value)
+  if (hint) {
+    toast.warn(hint)
+    return
+  }
+  applied.unit = unit.value
+  applied.start = startAt.value
+  applied.end = endAt.value
   loading.value = true
   try {
-    stats.value = await api.getStatistics()
+    const [res, snap] = await Promise.all([
+      api.getEvents({
+        page: 1,
+        page_size: 5000,
+        start: new Date(periodStart(applied.start)).toISOString(),
+        end: new Date(periodEnd(applied.end)).toISOString()
+      }),
+      api.getStatistics()
+    ])
+    events.value = res.items
+    snapshot.value = snap
     updatedAt.value = new Date()
   } finally {
     loading.value = false
   }
 }
 
-onMounted(load)
+function onUnitChange() {
+  setDefaultRange()
+  load()
+}
+
+function onReset() {
+  unit.value = 'month'
+  setDefaultRange()
+  load()
+}
+
+onMounted(() => {
+  setDefaultRange()
+  load()
+})
 </script>
 
 <template>
@@ -71,55 +158,58 @@ onMounted(load)
       </div>
     </div>
 
-    <div v-if="!stats" class="card"><div class="empty">正在汇总统计数据…</div></div>
+    <section class="card filter-bar">
+      <div class="filter-row even">
+        <div class="field">
+          <label>统计粒度</label>
+          <select v-model="unit" class="select" @change="onUnitChange">
+            <option v-for="u in PERIOD_UNITS" :key="u.value" :value="u.value">{{ u.label }}</option>
+          </select>
+        </div>
+        <div class="field w-md">
+          <label>开始时间</label>
+          <input v-model="startAt" class="input" type="date" />
+        </div>
+        <div class="field w-md">
+          <label>结束时间</label>
+          <input v-model="endAt" class="input" type="date" />
+        </div>
+        <div class="filter-actions">
+          <button class="btn primary" :disabled="loading" @click="load">
+            <AppIcon name="search" :size="15" />查询
+          </button>
+          <button class="btn ghost" @click="onReset">
+            <AppIcon name="refresh" :size="15" />重置
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <div v-if="!snapshot" class="card"><div class="empty">正在汇总统计数据…</div></div>
 
     <template v-else>
       <div class="grid cols-4">
-        <StatCard
-          label="累计浪涌事件"
-          :value="stats.total_event_count"
-          unit="次"
-          icon="bolt"
-          accent="var(--brand)"
-        />
-        <StatCard
-          label="今日事件"
-          :value="stats.daily_event_count"
-          unit="次"
-          icon="clock"
-          accent="#0f9d8f"
-        />
-        <StatCard
-          label="本月事件"
-          :value="stats.monthly_event_count"
-          unit="次"
-          icon="stats"
-          accent="#7c3aed"
-        />
+        <StatCard label="浪涌次数" :value="surgeCount" unit="次" icon="bolt" accent="var(--brand)" />
         <StatCard
           label="高等级事件"
-          :value="stats.high_level_count"
+          :value="highCount"
           unit="次"
           icon="alert"
           accent="var(--warn)"
-          :tone="stats.high_level_count > 0 ? 'warn' : 'ok'"
+          :tone="highCount > 0 ? 'warn' : 'ok'"
         />
+        <StatCard label="涉及通道" :value="channelCount" unit="路" icon="channels" accent="#0f9d8f" />
+        <StatCard :label="peakLabel" :value="peak" unit="次" icon="stats" accent="#7c3aed" />
       </div>
 
       <div class="grid cols-2 chart-row">
         <section class="card">
           <div class="card-head">
-            <h3 class="card-title">每日事件趋势</h3>
-            <span class="peak">峰值 {{ dailyMax }} 次</span>
+            <h3 class="card-title">浪涌趋势</h3>
+            <span class="peak">{{ trendCaption }}</span>
           </div>
           <div class="card-body">
-            <LineChart
-              :data="stats.daily"
-              :height="238"
-              color="#1d5fd6"
-              unit="次"
-              caption="近 30 天 · 浪涌触发（次）"
-            />
+            <BarChart :data="trend" :height="238" color="#1d5fd6" unit="次" />
           </div>
         </section>
 
@@ -131,8 +221,8 @@ onMounted(load)
             <DonutChart
               :data="typeData"
               :size="182"
-              center-label="近 12 个月事件"
-              :center-value="recentEventTotal"
+              center-label="区间事件"
+              :center-value="events.length"
               unit="次"
             />
           </div>
@@ -144,21 +234,19 @@ onMounted(load)
           <h3 class="card-title">16 路通道浪涌次数</h3>
         </div>
         <div class="card-body">
-          <BarChart :data="channelData" :height="250" unit="次" caption="单位：次" />
+          <BarChart :data="channelData" :height="240" color="#1d5fd6" unit="次" caption="区间内每路通道的浪涌次数" />
         </div>
       </section>
 
       <div class="grid cols-2 chart-row">
         <section class="card">
           <div class="card-head">
-            <div>
-              <h3 class="card-title">模块浪涌计数对比</h3>
-            </div>
+            <h3 class="card-title">模块浪涌对比</h3>
           </div>
           <div class="card-body">
-            <BarChart :data="stats.module_event_count" :height="200" color="#0f9d8f" unit="次" />
+            <BarChart :data="moduleData" :height="196" color="#0f9d8f" unit="次" />
             <ul class="module-legend">
-              <li v-for="m in stats.module_event_count" :key="m.module_id">
+              <li v-for="m in moduleData" :key="m.module_id">
                 <span>{{ m.label }}</span>
                 <b>{{ m.count }}</b>
               </li>
@@ -168,42 +256,31 @@ onMounted(load)
 
         <section class="card">
           <div class="card-head">
-            <div>
-              <h3 class="card-title">每月事件统计</h3>
+            <h3 class="card-title">健康风险分布</h3>
+            <span class="peak">当前</span>
+          </div>
+          <div class="card-body health-body">
+            <div class="health-col">
+              <div class="hcol-top"><b class="ok">{{ snapshot.health_summary.good }}</b><span>寿命充足</span></div>
+              <div class="progress ok"><span :style="{ width: (snapshot.health_summary.good / 16) * 100 + '%' }"></span></div>
+              <p class="hcol-note">≥90%，余量充足</p>
+            </div>
+            <div class="health-col">
+              <div class="hcol-top"><b class="warn">{{ snapshot.health_summary.attention }}</b><span>建议巡检</span></div>
+              <div class="progress warn"><span :style="{ width: (snapshot.health_summary.attention / 16) * 100 + '%' }"></span></div>
+              <p class="hcol-note">80–90%，安排巡检</p>
+            </div>
+            <div class="health-col">
+              <div class="hcol-top"><b class="danger">{{ snapshot.health_summary.warning }}</b><span>接近阈值</span></div>
+              <div class="progress danger"><span :style="{ width: (snapshot.health_summary.warning / 16) * 100 + '%' }"></span></div>
+              <p class="hcol-note">&lt;80%，尽快更换</p>
             </div>
           </div>
-          <div class="card-body">
-            <BarChart :data="stats.monthly" :height="200" color="#7c3aed" unit="次" caption="近 12 个月（次）" />
-          </div>
         </section>
-
       </div>
 
-      <section class="card health-card">
-        <div class="card-head">
-          <div>
-            <h3 class="card-title">健康风险分布</h3>
-          </div>
-          <AppIcon name="gauge" :size="18" style="color: var(--ink-3)" />
-        </div>
-        <div class="card-body health-body">
-          <div class="health-col">
-            <div class="hcol-top"><b class="ok">{{ stats.health_summary.good }}</b><span>寿命充足 ≥90%</span></div>
-            <div class="progress ok"><span :style="{ width: (stats.health_summary.good / 16) * 100 + '%' }"></span></div>
-          </div>
-          <div class="health-col">
-            <div class="hcol-top"><b class="warn">{{ stats.health_summary.attention }}</b><span>建议巡检 80–90%</span></div>
-            <div class="progress warn"><span :style="{ width: (stats.health_summary.attention / 16) * 100 + '%' }"></span></div>
-          </div>
-          <div class="health-col">
-            <div class="hcol-top"><b class="danger">{{ stats.health_summary.warning }}</b><span>接近阈值 &lt;80%</span></div>
-            <div class="progress danger"><span :style="{ width: (stats.health_summary.warning / 16) * 100 + '%' }"></span></div>
-          </div>
-        </div>
-      </section>
-
       <p class="disclaimer">
-        统计以事件日志为事实来源。事件先持久化再更新统计，掉电后可从日志恢复；
+        统计以事件日志为事实来源，浪涌与通道数据均按所选区间汇总；健康风险分布是设备当前快照，不随时间区间变化。
         健康分层仅为风险提示，不表示器件损伤百分比。
       </p>
     </template>
@@ -245,25 +322,6 @@ onMounted(load)
   justify-content: center;
   min-height: 274px;
 }
-.chart-legend {
-  display: flex;
-  justify-content: flex-end;
-  gap: 16px;
-  margin-bottom: 6px;
-  font-size: 11.5px;
-  color: var(--ink-3);
-}
-.chart-legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.chart-legend i {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  display: inline-block;
-}
 .module-legend {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -283,24 +341,22 @@ onMounted(load)
   font-variant-numeric: tabular-nums;
 }
 
-.health-card {
-  margin-top: 16px;
-}
 .health-body {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
+  gap: 12px;
 }
 .health-col {
   border: 1px solid var(--line);
   border-radius: 4px;
-  padding: 13px 14px;
+  padding: 12px 13px;
   background: var(--surface-2);
+  min-width: 0;
 }
 .hcol-top {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: 9px;
 }
 .hcol-top b {
@@ -321,6 +377,12 @@ onMounted(load)
   font-size: 12px;
   color: var(--ink-2);
   font-weight: 600;
+  white-space: nowrap;
+}
+.hcol-note {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--ink-3);
 }
 .disclaimer {
   margin-top: 18px;
@@ -332,7 +394,11 @@ onMounted(load)
 @media (max-width: 1024px) {
   .health-body {
     grid-template-columns: 1fr;
-    gap: 12px;
+  }
+}
+@media (max-width: 640px) {
+  .donut-body {
+    min-height: 240px;
   }
 }
 </style>

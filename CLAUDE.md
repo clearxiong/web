@@ -81,6 +81,8 @@ npm run preview
 
 `src/utils/format.js` 统管日期、时钟、相对时间、数字、温度格式化，以及 `downloadFile` / `toCsv` / `clampPercent`。视图里不要重复写格式化逻辑。
 
+统计区间的粒度规则（按天 / 按月 / 按年、默认范围、查询上限、分桶）在 `src/utils/period.js`，事件记录与统计分析两页共用；筛选条样式统一用 `base.css` 的 `.filter-bar` / `.filter-row` / `.field.grow` / `.field.w-md` / `.filter-actions`，不要在页面里另写一套。
+
 ## 文案与数据约定
 
 - 界面、日志、校验提示一律中文；只保留设备状态码（NORMAL/ALARM/FAIL/OFFLINE/UNKNOWN）

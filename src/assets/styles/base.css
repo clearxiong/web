@@ -453,6 +453,88 @@ ul {
   transform: translateX(20px);
 }
 
+/* ---------- Filter bar（查询条件栏） ---------- */
+.filter-bar {
+  padding: 14px 18px;
+  margin-bottom: 16px;
+}
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.filter-row > .field {
+  width: 112px;
+}
+
+.filter-row > .field.w-md {
+  width: 150px;
+}
+
+.filter-row > .field.grow {
+  flex: 1 1 190px;
+  width: auto;
+  min-width: 190px;
+  max-width: 420px;
+}
+
+/* 筛选项较少时按等分栅格铺满整行 */
+.filter-row.even {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 12px;
+}
+.filter-row.even > .field,
+.filter-row.even > .field.w-md {
+  width: auto;
+}
+
+.filter-actions {
+  display: flex;
+  gap: 10px;
+}
+
+@media (max-width: 900px) {
+  .filter-row.even {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .filter-row.even > .filter-actions {
+    grid-column: span 2;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  .filter-row.even {
+    grid-template-columns: 1fr;
+  }
+  .filter-row.even > .filter-actions {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 1100px) {
+  .filter-row > .field.grow {
+    flex: 1 1 240px;
+  }
+}
+
+@media (max-width: 640px) {
+  .filter-row > .field,
+  .filter-row > .field.w-md,
+  .filter-row > .field.grow {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+  }
+  .filter-actions {
+    width: 100%;
+  }
+}
+
 /* ---------- Table ---------- */
 .table-wrap {
   width: 100%;

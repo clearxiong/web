@@ -10,25 +10,20 @@ import BarChart from '../components/charts/BarChart.vue'
 import api from '../mock/api'
 import { useToast } from '../stores/toast'
 import { downloadFile, formatDate, toCsv } from '../utils/format'
+import {
+  PERIOD_UNITS,
+  PERIOD_UNIT_TEXT,
+  buildPeriodBuckets,
+  countByBucket,
+  defaultPeriodRange,
+  periodEnd,
+  periodLimitHint,
+  periodStart
+} from '../utils/period'
 
 const route = useRoute()
 const toast = useToast()
 const { EVENT_LEVELS } = api.meta
-
-const DAY = 24 * 3600 * 1000
-const pad2 = (n) => String(n).padStart(2, '0')
-
-const unitOptions = [
-  { value: 'day', label: '按天' },
-  { value: 'month', label: '按月' },
-  { value: 'year', label: '按年' }
-]
-const unitText = { day: '天', month: '月', year: '年' }
-const unitLimit = {
-  day: { size: 31, hint: '按天统计最多查询 31 天' },
-  month: { size: 12, hint: '按月统计最多查询 12 个月' },
-  year: { size: 3, hint: '按年统计最多查询 3 年' }
-}
 
 const filters = reactive({
   keyword: '',
@@ -50,63 +45,16 @@ const selected = ref(null)
 
 const levelTone = { 1: 'muted', 2: 'warn', 3: 'danger' }
 
-function inputValue(date) {
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
-}
-
-function defaultRange(u) {
-  const now = new Date()
-  if (u === 'month') {
-    return [inputValue(new Date(now.getFullYear(), now.getMonth() - 11, 1)), inputValue(now)]
-  }
-  if (u === 'year') {
-    return [inputValue(new Date(now.getFullYear() - 2, 0, 1)), inputValue(now)]
-  }
-  return [inputValue(new Date(now.getTime() - 29 * DAY)), inputValue(now)]
-}
-
 function setDefaultRange() {
-  const [s, e] = defaultRange(unit.value)
+  const [s, e] = defaultPeriodRange(unit.value)
   startAt.value = s
   endAt.value = e
 }
 
-function startMs(value) {
-  return new Date(`${value}T00:00:00`).getTime()
-}
-
-function endMs(value) {
-  return new Date(`${value}T23:59:59`).getTime()
-}
-
 function withinLimit() {
-  const s = startMs(startAt.value)
-  const e = endMs(endAt.value)
-  if (!Number.isFinite(s) || !Number.isFinite(e) || s > e) {
-    toast.warn('请选择有效的时间范围')
-    return false
-  }
-  const limit = unitLimit[unit.value]
-  if (unit.value === 'year') {
-    const years = new Date(e).getFullYear() - new Date(s).getFullYear() + 1
-    if (years > limit.size) {
-      toast.warn(limit.hint)
-      return false
-    }
-    return true
-  }
-  if (unit.value === 'month') {
-    const a = new Date(s)
-    const b = new Date(e)
-    const months = (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth()) + 1
-    if (months > limit.size) {
-      toast.warn(limit.hint)
-      return false
-    }
-    return true
-  }
-  if ((e - s) / DAY > limit.size) {
-    toast.warn(limit.hint)
+  const hint = periodLimitHint(unit.value, startAt.value, endAt.value)
+  if (hint) {
+    toast.warn(hint)
     return false
   }
   return true
@@ -127,8 +75,8 @@ async function search() {
       channel_id: filters.channel_id,
       event_type: 'SURGE_TRIGGER',
       event_level: filters.event_level,
-      start: new Date(startMs(applied.start)).toISOString(),
-      end: new Date(endMs(applied.end)).toISOString()
+      start: new Date(periodStart(applied.start)).toISOString(),
+      end: new Date(periodEnd(applied.end)).toISOString()
     })
     events.value = res.items
     page.value = 1
@@ -153,65 +101,13 @@ function setPage(p) {
   page.value = p
 }
 
-function bucketKey(ms, u) {
-  const d = new Date(ms)
-  if (u === 'year') return String(d.getFullYear())
-  if (u === 'month') return formatDate(d).slice(0, 7)
-  return formatDate(d)
-}
+const buckets = computed(() => buildPeriodBuckets(applied.unit, applied.start, applied.end))
 
-const buckets = computed(() => {
-  const u = applied.unit
-  const s = startMs(applied.start)
-  const e = endMs(applied.end)
-  if (!Number.isFinite(s) || !Number.isFinite(e) || s > e) return []
-  const out = []
-  if (u === 'day') {
-    const from = new Date(s)
-    from.setHours(0, 0, 0, 0)
-    for (let t = from.getTime(); t <= e; t += DAY) {
-      const d = new Date(t)
-      out.push({
-        key: bucketKey(t, u),
-        label: `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
-      })
-    }
-  } else if (u === 'month') {
-    const from = new Date(s)
-    const cur = new Date(from.getFullYear(), from.getMonth(), 1)
-    while (cur.getTime() <= e) {
-      out.push({
-        key: `${cur.getFullYear()}-${pad2(cur.getMonth() + 1)}`,
-        label: `${cur.getMonth() + 1}月`
-      })
-      cur.setMonth(cur.getMonth() + 1)
-    }
-  } else {
-    const first = new Date(s).getFullYear()
-    const last = new Date(e).getFullYear()
-    for (let y = first; y <= last; y++) {
-      out.push({ key: String(y), label: `${y}年` })
-    }
-  }
-  return out
-})
-
-const trend = computed(() => {
-  const list = buckets.value
-  if (!list.length) return []
-  const index = new Map(list.map((b, i) => [b.key, i]))
-  const counts = new Array(list.length).fill(0)
-  for (const ev of events.value) {
-    const i = index.get(bucketKey(ev.timestamp_ms, applied.unit))
-    if (i != null) counts[i] += 1
-  }
-  return list.map((b, i) => ({ label: b.label, value: counts[i] }))
-})
+const trend = computed(() => countByBucket(events.value, applied.unit, buckets.value))
 
 const trendPeak = computed(() => Math.max(0, ...trend.value.map((d) => d.value)))
 const trendCaption = computed(
-  () =>
-    `按${unitText[applied.unit]}统计 · ${applied.start} ~ ${applied.end}`
+  () => `按${PERIOD_UNIT_TEXT[applied.unit]}统计 · ${applied.start} ~ ${applied.end}`
 )
 
 const total = computed(() => events.value.length)
@@ -304,8 +200,8 @@ onMounted(() => {
     </div>
     <div class="divider"></div>
 
-    <section class="card search-card">
-      <div class="search-grid">
+    <section class="card filter-bar">
+      <div class="filter-row">
         <div class="field grow">
           <label>关键字</label>
           <input
@@ -318,7 +214,7 @@ onMounted(() => {
         <div class="field">
           <label>统计粒度</label>
           <select v-model="unit" class="select" @change="onUnitChange">
-            <option v-for="u in unitOptions" :key="u.value" :value="u.value">{{ u.label }}</option>
+            <option v-for="u in PERIOD_UNITS" :key="u.value" :value="u.value">{{ u.label }}</option>
           </select>
         </div>
         <div class="field w-md">
@@ -343,7 +239,7 @@ onMounted(() => {
             <option v-for="(l, k) in EVENT_LEVELS" :key="k" :value="String(k)">{{ l.label }}</option>
           </select>
         </div>
-        <div class="search-actions">
+        <div class="filter-actions">
           <button class="btn primary" :disabled="loading" @click="search">
             <AppIcon name="search" :size="15" />查询
           </button>
@@ -507,33 +403,6 @@ onMounted(() => {
   margin-bottom: 16px;
 }
 
-.search-card {
-  padding: 14px 18px;
-  margin-bottom: 16px;
-}
-.search-grid {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-}
-.search-grid .field {
-  width: 112px;
-}
-.search-grid .field.w-md {
-  width: 150px;
-}
-.search-grid .field.grow {
-  flex: 1 1 190px;
-  width: auto;
-  min-width: 190px;
-  max-width: 420px;
-}
-.search-actions {
-  display: flex;
-  gap: 10px;
-}
-
 .trend-card {
   margin-bottom: 16px;
 }
@@ -606,22 +475,7 @@ onMounted(() => {
   color: var(--ink-3);
 }
 
-@media (max-width: 1100px) {
-  .search-grid .field.grow {
-    flex: 1 1 240px;
-  }
-}
 @media (max-width: 640px) {
-  .search-grid .field,
-  .search-grid .field.w-md,
-  .search-grid .field.grow {
-    flex: 1 1 100%;
-    width: 100%;
-    max-width: none;
-  }
-  .search-actions {
-    width: 100%;
-  }
   .overview {
     gap: 16px 28px;
   }
