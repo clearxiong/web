@@ -15,20 +15,19 @@ const route = useRoute()
 const toast = useToast()
 const { EVENT_LEVELS } = api.meta
 
-const HOUR = 3600 * 1000
-const DAY = 24 * HOUR
+const DAY = 24 * 3600 * 1000
 const pad2 = (n) => String(n).padStart(2, '0')
 
 const unitOptions = [
-  { value: 'hour', label: '按小时' },
   { value: 'day', label: '按天' },
-  { value: 'month', label: '按月' }
+  { value: 'month', label: '按月' },
+  { value: 'year', label: '按年' }
 ]
-const unitText = { hour: '小时', day: '天', month: '月' }
+const unitText = { day: '天', month: '月', year: '年' }
 const unitLimit = {
-  hour: { size: 24, hint: '按小时统计最多查询 24 小时' },
   day: { size: 31, hint: '按天统计最多查询 31 天' },
-  month: { size: 12, hint: '按月统计最多查询 12 个月' }
+  month: { size: 12, hint: '按月统计最多查询 12 个月' },
+  year: { size: 3, hint: '按年统计最多查询 3 年' }
 }
 
 const filters = reactive({
@@ -51,18 +50,17 @@ const selected = ref(null)
 
 const levelTone = { 1: 'muted', 2: 'warn', 3: 'danger' }
 
-function inputValue(date, withTime) {
-  const base = `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
-  return withTime ? `${base}T${pad2(date.getHours())}:00` : base
+function inputValue(date) {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
 }
 
 function defaultRange(u) {
   const now = new Date()
-  if (u === 'hour') {
-    return [inputValue(new Date(now.getTime() - 23 * HOUR), true), inputValue(now, true)]
-  }
   if (u === 'month') {
     return [inputValue(new Date(now.getFullYear(), now.getMonth() - 11, 1)), inputValue(now)]
+  }
+  if (u === 'year') {
+    return [inputValue(new Date(now.getFullYear() - 2, 0, 1)), inputValue(now)]
   }
   return [inputValue(new Date(now.getTime() - 29 * DAY)), inputValue(now)]
 }
@@ -73,25 +71,30 @@ function setDefaultRange() {
   endAt.value = e
 }
 
-function startMs(u, value) {
-  return new Date(u === 'hour' ? value : `${value}T00:00:00`).getTime()
+function startMs(value) {
+  return new Date(`${value}T00:00:00`).getTime()
 }
 
-function endMs(u, value) {
-  if (u === 'hour') return new Date(value).getTime() + HOUR - 1000
+function endMs(value) {
   return new Date(`${value}T23:59:59`).getTime()
 }
 
 function withinLimit() {
-  const s = startMs(unit.value, startAt.value)
-  const e = endMs(unit.value, endAt.value)
+  const s = startMs(startAt.value)
+  const e = endMs(endAt.value)
   if (!Number.isFinite(s) || !Number.isFinite(e) || s > e) {
     toast.warn('请选择有效的时间范围')
     return false
   }
   const limit = unitLimit[unit.value]
-  const span =
-    unit.value === 'hour' ? (e - s) / HOUR : unit.value === 'day' ? (e - s) / DAY : 0
+  if (unit.value === 'year') {
+    const years = new Date(e).getFullYear() - new Date(s).getFullYear() + 1
+    if (years > limit.size) {
+      toast.warn(limit.hint)
+      return false
+    }
+    return true
+  }
   if (unit.value === 'month') {
     const a = new Date(s)
     const b = new Date(e)
@@ -102,7 +105,7 @@ function withinLimit() {
     }
     return true
   }
-  if (span > limit.size) {
+  if ((e - s) / DAY > limit.size) {
     toast.warn(limit.hint)
     return false
   }
@@ -124,8 +127,8 @@ async function search() {
       channel_id: filters.channel_id,
       event_type: 'SURGE_TRIGGER',
       event_level: filters.event_level,
-      start: new Date(startMs(applied.unit, applied.start)).toISOString(),
-      end: new Date(endMs(applied.unit, applied.end)).toISOString()
+      start: new Date(startMs(applied.start)).toISOString(),
+      end: new Date(endMs(applied.end)).toISOString()
     })
     events.value = res.items
     page.value = 1
@@ -152,25 +155,18 @@ function setPage(p) {
 
 function bucketKey(ms, u) {
   const d = new Date(ms)
-  if (u === 'hour') return `${formatDate(d)} ${pad2(d.getHours())}`
+  if (u === 'year') return String(d.getFullYear())
   if (u === 'month') return formatDate(d).slice(0, 7)
   return formatDate(d)
 }
 
 const buckets = computed(() => {
   const u = applied.unit
-  const s = startMs(u, applied.start)
-  const e = endMs(u, applied.end)
+  const s = startMs(applied.start)
+  const e = endMs(applied.end)
   if (!Number.isFinite(s) || !Number.isFinite(e) || s > e) return []
   const out = []
-  if (u === 'hour') {
-    const from = new Date(s)
-    from.setMinutes(0, 0, 0)
-    for (let t = from.getTime(); t <= e; t += HOUR) {
-      const d = new Date(t)
-      out.push({ key: bucketKey(t, u), label: `${pad2(d.getHours())}:00` })
-    }
-  } else if (u === 'day') {
+  if (u === 'day') {
     const from = new Date(s)
     from.setHours(0, 0, 0, 0)
     for (let t = from.getTime(); t <= e; t += DAY) {
@@ -180,7 +176,7 @@ const buckets = computed(() => {
         label: `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
       })
     }
-  } else {
+  } else if (u === 'month') {
     const from = new Date(s)
     const cur = new Date(from.getFullYear(), from.getMonth(), 1)
     while (cur.getTime() <= e) {
@@ -189,6 +185,12 @@ const buckets = computed(() => {
         label: `${cur.getMonth() + 1}月`
       })
       cur.setMonth(cur.getMonth() + 1)
+    }
+  } else {
+    const first = new Date(s).getFullYear()
+    const last = new Date(e).getFullYear()
+    for (let y = first; y <= last; y++) {
+      out.push({ key: String(y), label: `${y}年` })
     }
   }
   return out
@@ -209,7 +211,7 @@ const trend = computed(() => {
 const trendPeak = computed(() => Math.max(0, ...trend.value.map((d) => d.value)))
 const trendCaption = computed(
   () =>
-    `按${unitText[applied.unit]}统计 · ${applied.start.replace('T', ' ')} ~ ${applied.end.replace('T', ' ')}`
+    `按${unitText[applied.unit]}统计 · ${applied.start} ~ ${applied.end}`
 )
 
 const total = computed(() => events.value.length)
@@ -304,7 +306,7 @@ onMounted(() => {
 
     <section class="card search-card">
       <div class="search-grid">
-        <div class="field">
+        <div class="field grow">
           <label>关键字</label>
           <input
             v-model="filters.keyword"
@@ -319,13 +321,13 @@ onMounted(() => {
             <option v-for="u in unitOptions" :key="u.value" :value="u.value">{{ u.label }}</option>
           </select>
         </div>
-        <div class="field">
+        <div class="field w-md">
           <label>开始时间</label>
-          <input v-model="startAt" class="input" :type="unit === 'hour' ? 'datetime-local' : 'date'" />
+          <input v-model="startAt" class="input" type="date" />
         </div>
-        <div class="field">
+        <div class="field w-md">
           <label>结束时间</label>
-          <input v-model="endAt" class="input" :type="unit === 'hour' ? 'datetime-local' : 'date'" />
+          <input v-model="endAt" class="input" type="date" />
         </div>
         <div class="field">
           <label>通道</label>
@@ -506,20 +508,30 @@ onMounted(() => {
 }
 
 .search-card {
-  padding: 16px;
+  padding: 14px 18px;
   margin-bottom: 16px;
 }
 .search-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px 14px;
-  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.search-grid .field {
+  width: 112px;
+}
+.search-grid .field.w-md {
+  width: 150px;
+}
+.search-grid .field.grow {
+  flex: 1 1 190px;
+  width: auto;
+  min-width: 190px;
+  max-width: 420px;
 }
 .search-actions {
   display: flex;
   gap: 10px;
-  justify-content: flex-end;
-  grid-column: span 2;
 }
 
 .trend-card {
@@ -595,16 +607,20 @@ onMounted(() => {
 }
 
 @media (max-width: 1100px) {
-  .search-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .search-grid .field.grow {
+    flex: 1 1 240px;
   }
 }
 @media (max-width: 640px) {
-  .search-grid {
-    grid-template-columns: 1fr;
+  .search-grid .field,
+  .search-grid .field.w-md,
+  .search-grid .field.grow {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
   }
   .search-actions {
-    justify-content: flex-start;
+    width: 100%;
   }
   .overview {
     gap: 16px 28px;
