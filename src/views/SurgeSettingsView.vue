@@ -17,6 +17,7 @@ const confirmOpen = ref(false)
 const errors = ref({})
 const baseline = ref('')
 const moduleFilter = ref('')
+const resetTarget = ref(null)
 
 const statusTone = {
   NORMAL: 'ok',
@@ -117,6 +118,23 @@ function revert() {
   toast.info('已撤销未保存的修改')
 }
 
+function askReset(row) {
+  resetTarget.value = row
+}
+
+function confirmReset() {
+  if (resetTarget.value) resetTarget.value.reset_mode = 'Reset'
+  resetTarget.value = null
+}
+
+function cancelReset() {
+  resetTarget.value = null
+}
+
+function undoReset(row) {
+  row.reset_mode = 'Accumulate'
+}
+
 onMounted(load)
 </script>
 
@@ -143,7 +161,7 @@ onMounted(load)
         accent="var(--warn)"
         :tone="belowThreshold > 0 ? 'warn' : 'ok'"
       />
-      <StatCard label="归零计数模式" :value="resetCount" unit="路" icon="refresh" accent="#7c3aed" />
+      <StatCard label="待归零通道" :value="resetCount" unit="路" icon="refresh" accent="#7c3aed" />
     </div>
 
     <section class="card table-card">
@@ -171,8 +189,8 @@ onMounted(load)
               <th>状态</th>
               <th style="min-width: 150px">剩余寿命</th>
               <th class="num">浪涌计数</th>
-              <th style="min-width: 160px">重置计数</th>
               <th style="min-width: 150px">告警阈值</th>
+              <th class="col-op">操作</th>
             </tr>
           </thead>
           <tbody>
@@ -193,12 +211,6 @@ onMounted(load)
               <td><LifeBar :percent="r.life_percent" :threshold="r.alarm_threshold" /></td>
               <td class="num strong">{{ r.surge_count.toLocaleString() }}</td>
               <td>
-                <select v-model="r.reset_mode" class="select sm-select">
-                  <option value="Accumulate">持续累积</option>
-                  <option value="Reset">保存后归零</option>
-                </select>
-              </td>
-              <td>
                 <div class="pct-input">
                   <input
                     v-model.number="r.alarm_threshold"
@@ -212,21 +224,37 @@ onMounted(load)
                   <span>%</span>
                 </div>
               </td>
+              <td class="col-op">
+                <button v-if="r.reset_mode !== 'Reset'" class="link-btn" @click="askReset(r)">
+                  计数归零
+                </button>
+                <button v-else class="link-btn dim" @click="undoReset(r)">撤销归零</button>
+              </td>
             </tr>
           </tbody>
         </table>
       </div>
       <div class="card-foot">
         <span>剩余寿命为依据浪涌次数与额定冲击次数的风险估算，仅用于运维参考，不代表精确剩余寿命。</span>
-        <span v-if="resetCount > 0">当前 {{ resetCount }} 路通道为 Reset 模式，保存后浪涌计数将归零。</span>
+        <span v-if="resetCount > 0">已设置 {{ resetCount }} 路通道计数归零，保存设置后生效。</span>
       </div>
     </section>
 
     <ConfirmDialog
+      :open="Boolean(resetTarget)"
+      title="将浪涌计数归零？"
+      :message="`${resetTarget?.name || ''} 的浪涌计数将在保存设置后归零，已有事件记录不受影响。`"
+      confirm-text="设为归零"
+      tone="danger"
+      @confirm="confirmReset"
+      @cancel="cancelReset"
+    />
+
+    <ConfirmDialog
       :open="confirmOpen"
       title="保存设备设置？"
-      message="将把 16 路防雷通道的重置方式、告警阈值与名称写入设备。"
-      :detail="resetCount > 0 ? `其中 ${resetCount} 路通道为 Reset 模式，保存后其浪涌计数将归零。` : ''"
+      message="将把 16 路防雷通道的名称、告警阈值与计数归零设置写入设备。"
+      :detail="resetCount > 0 ? `其中 ${resetCount} 路通道已设为计数归零，保存后其浪涌计数将归零。` : ''"
       confirm-text="保存设置"
       tone="primary"
       :busy="saving"
@@ -266,6 +294,9 @@ onMounted(load)
 .ch {
   color: var(--ink);
   font-weight: 600;
+}
+.link-btn.dim {
+  color: var(--ink-3);
 }
 .num {
   text-align: right;

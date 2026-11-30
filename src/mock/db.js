@@ -96,7 +96,7 @@ const CHANNEL_BASE = [
   { alias: '门禁控制器', life_percent: 81, surge_count: 4 },
   { alias: '东侧摄像机', life_percent: 79, surge_count: 23 },
   { alias: '球场照明', life_percent: 76, surge_count: 12 },
-  { alias: '室外配电箱', life_percent: 72, surge_count: 8, reset_mode: 'Reset' },
+  { alias: '室外配电箱', life_percent: 72, surge_count: 8 },
   { alias: '周界报警', life_percent: 68, surge_count: 5 },
   { alias: '监控服务器', life_percent: 95, surge_count: 16 },
   { alias: '存储阵列', life_percent: 92, surge_count: 7 },
@@ -916,7 +916,9 @@ export function saveSurgeSettings(rows) {
     ch.alarm_threshold = Number(row.alarm_threshold)
     ch.alias = String(row.alias).trim()
     if (row.reset_mode === 'Reset') {
+      // 归零是一次性动作，执行后回到持续累积
       ch.surge_count = 0
+      ch.reset_mode = 'Accumulate'
     }
   })
   pushLog('INFO', 'system', '浪涌通道设置已应用')
