@@ -113,17 +113,22 @@ onBeforeUnmount(() => {
         <h3 class="card-title">避雷模块通信状态</h3>
         <span class="muted" style="font-size: 12px">最近通信自动刷新</span>
       </div>
-      <div v-if="diag" class="mod-grid">
-        <div v-for="m in diag.modules" :key="m.module_id" class="mod-card">
-          <div class="mod-head">
-            <span class="mod-id">M{{ m.module_id }}</span>
-            <StatusBadge :tone="m.online ? 'ok' : 'muted'" :label="m.online ? '在线' : '离线'" live />
-          </div>
-          <dl class="mod-fields">
-            <div><dt>固件</dt><dd class="mono">{{ m.firmware }}</dd></div>
-            <div><dt>重启次数</dt><dd>{{ m.restart_count }}</dd></div>
-            <div><dt>最近通信</dt><dd class="mono">{{ formatDateTime(m.last_communication_time) }}</dd></div>
-          </dl>
+      <div v-if="diag" class="mod-list">
+        <div v-for="m in diag.modules" :key="m.module_id" class="mod-row">
+          <span class="mod-id">M{{ m.module_id }}</span>
+          <StatusBadge :tone="m.online ? 'ok' : 'muted'" :label="m.online ? '在线' : '离线'" live />
+          <span class="mod-field">
+            <em>固件</em>
+            <b class="mono">{{ m.firmware }}</b>
+          </span>
+          <span class="mod-field">
+            <em>重启次数</em>
+            <b>{{ m.restart_count }}</b>
+          </span>
+          <span class="mod-field time">
+            <em>最近通信</em>
+            <b class="mono">{{ formatDateTime(m.last_communication_time) }}</b>
+          </span>
         </div>
       </div>
       <div v-else class="empty">正在读取模块状态…</div>
@@ -375,70 +380,51 @@ onBeforeUnmount(() => {
   color: var(--brand);
   opacity: 0.8;
 }
-.mod-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  padding: 16px 18px;
+.mod-list {
+  padding: 4px 18px 10px;
 }
-.mod-card {
-  min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: var(--surface-2);
-  padding: 12px 14px;
-}
-.mod-head {
+.mod-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: 14px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+}
+.mod-row:last-child {
+  border-bottom: none;
 }
 .mod-id {
-  width: 26px;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  border-radius: 5px;
-  background: var(--surface-3);
-  color: var(--ink-2);
+  width: 30px;
+  flex: none;
   font-size: 12px;
   font-weight: 700;
+  color: var(--ink-2);
 }
-.mod-fields {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-.mod-fields > div {
-  display: flex;
+.mod-field {
+  display: inline-flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 6px;
+  min-width: 92px;
 }
-.mod-fields dt {
-  flex: none;
+.mod-field em {
+  font-style: normal;
   font-size: 11.5px;
   color: var(--ink-3);
 }
-.mod-fields dd {
-  margin: 0;
-  font-size: 12.5px;
+.mod-field b {
   font-weight: 600;
   color: var(--ink);
   white-space: nowrap;
+}
+.mod-field.time {
+  margin-left: auto;
+  min-width: 0;
 }
 th.num,
 td.num {
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-@media (max-width: 1100px) {
-  .mod-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 @media (max-width: 900px) {
   .toolbar {
@@ -457,8 +443,16 @@ td.num {
   }
 }
 @media (max-width: 640px) {
-  .mod-grid {
-    grid-template-columns: 1fr;
+  .mod-row {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+  .mod-field {
+    min-width: 0;
+  }
+  .mod-field.time {
+    width: 100%;
+    margin-left: 0;
   }
 }
 </style>
